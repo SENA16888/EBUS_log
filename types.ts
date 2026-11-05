@@ -752,6 +752,10 @@ export type AccessPermission =
   | 'EDUCATION_EDIT'
   | 'INTERACTIVE_DEVICES_VIEW'
   | 'INTERACTIVE_DEVICES_EDIT'
+  | 'RND_VIEW'
+  | 'RND_EDIT'
+  | 'RND_APPROVE'
+  | 'RND_ARCHIVE'
   | 'LOGS_VIEW'
   | 'ACCESS_MANAGE';
 
@@ -1180,6 +1184,112 @@ export interface InteractiveDeviceProfile {
   updatedAt?: string;
 }
 
+export type RDPeriodType = 'YEAR' | 'QUARTER' | 'MONTH';
+export type RDGoalStatus = 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
+export type RDProjectLane = 'EH_EXPERIENCE' | 'ENGINEERING' | 'EINSTEIN_BUS' | 'BOOKS_KITS' | 'EXHIBITION_TRANSFER' | 'SHARED_SUPPORT';
+export type RDWorkStatus = 'UNSCHEDULED' | 'IN_PROGRESS' | 'WAITING' | 'FINISHED' | 'ARCHIVED';
+export type RDProductStage = 'IDEA' | 'PROTOTYPE' | 'FIELD_TEST' | 'READY' | 'VALIDATED';
+export type RDTaskStatus = 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE' | 'BLOCKED';
+export type RDLinkKind = 'EVENT' | 'EDUCATION_ACTIVITY' | 'INVENTORY_ITEM' | 'PACKAGE' | 'MAKER_CLASS' | 'URL';
+
+/** Sync metadata is maintained by the existing versioned persistence layer. */
+export interface RDRecord {
+  id: string;
+  createdAt: string;
+  version?: number;
+  updatedAt?: string;
+}
+
+export interface RDGoal extends RDRecord {
+  title: string;
+  periodType: RDPeriodType;
+  /** YEAR: YYYY; QUARTER: YYYY-Q1; MONTH: YYYY-MM. */
+  periodKey: string;
+  parentId?: string;
+  expectedResult: string;
+  targetValue?: number;
+  actualValue?: number;
+  unit?: string;
+  ownerEmployeeId?: string;
+  status: RDGoalStatus;
+  isMonthlyPriority?: boolean;
+}
+
+export interface RDReadinessItem {
+  key: string;
+  label: string;
+  status: 'MISSING' | 'ENOUGH' | 'NOT_APPLICABLE';
+  evidenceLinks: string[];
+  note?: string;
+  notApplicableReason?: string;
+}
+
+export interface RDLink {
+  kind: RDLinkKind;
+  entityId: string;
+  label?: string;
+  url?: string;
+}
+
+export interface RDProject extends RDRecord {
+  title: string;
+  lane: RDProjectLane;
+  tags: string[];
+  goalIds: string[];
+  ownerEmployeeId?: string;
+  expectedOutput: string;
+  acceptanceCriteria: string;
+  targetCustomer?: string;
+  workStatus: RDWorkStatus;
+  productStage: RDProductStage;
+  startDate?: string;
+  dueDate?: string;
+  plannedBudgetVnd?: number;
+  approvedBudgetVnd?: number;
+  actualCostVnd?: number;
+  estimatedHours?: number;
+  readinessChecklist: RDReadinessItem[];
+  links: RDLink[];
+  nextDecision?: string;
+  followUpDate?: string;
+}
+
+export interface RDTask extends RDRecord {
+  projectId: string;
+  title: string;
+  ownerEmployeeId?: string;
+  collaboratorIds: string[];
+  dueAt?: string;
+  estimatedHours?: number;
+  status: RDTaskStatus;
+  expectedOutput: string;
+  blocker?: string;
+  waitingForResponse?: boolean;
+  followUpOwnerEmployeeId?: string;
+  followUpAt?: string;
+  evidenceLinks: string[];
+  submissionNote?: string;
+  acceptedByUserId?: string;
+  acceptedAt?: string;
+}
+
+export interface RDUpdate extends RDRecord {
+  projectId?: string;
+  taskId?: string;
+  authorUserId: string;
+  occurredAt: string;
+  kind: 'PROGRESS' | 'DECISION' | 'REVIEW';
+  note: string;
+  nextAction?: string;
+  evidenceLinks: string[];
+}
+
+export type RDMutation =
+  | { kind: 'goal'; record: RDGoal }
+  | { kind: 'project'; record: RDProject }
+  | { kind: 'task'; record: RDTask }
+  | { kind: 'update'; record: RDUpdate };
+
 export interface AppState {
   inventory: InventoryItem[];
   events: Event[];
@@ -1211,4 +1321,8 @@ export interface AppState {
   makerProducts?: MakerStudentProduct[];
   makerCertificates?: MakerCertificate[];
   makerAnnouncements?: MakerAnnouncement[];
+  rdGoals?: RDGoal[];
+  rdProjects?: RDProject[];
+  rdTasks?: RDTask[];
+  rdUpdates?: RDUpdate[];
 }

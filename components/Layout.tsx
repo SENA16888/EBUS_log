@@ -2,15 +2,15 @@
 import React from 'react';
 import { 
   LayoutDashboard, Package, CalendarDays, 
-  Settings, Layers, Users, FileText, BookOpen, ShoppingBag, LucideIcon, GraduationCap, LogOut, ClipboardList, ScanBarcode, LibraryBig, RadioTower, ChartNoAxesCombined, Cuboid
+  Settings, Layers, Users, FileText, BookOpen, ShoppingBag, LucideIcon, GraduationCap, LogOut, ClipboardList, ScanBarcode, LibraryBig, RadioTower, ChartNoAxesCombined, Cuboid, FlaskConical
 } from 'lucide-react';
 import { ActivityLog } from './ActivityLog';
 import { LogEntry, UserAccount } from '../types';
 
 interface LayoutProps {
   children: React.ReactNode;
-  activeTab: 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
-  onTabChange: (tab: 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs') => void;
+  activeTab: 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs' | 'rnd';
+  onTabChange: (tab: LayoutProps['activeTab']) => void;
   logs: LogEntry[];
   currentUser?: UserAccount | null;
   canManageAccess?: boolean;
@@ -28,6 +28,7 @@ interface LayoutProps {
   canViewInteractiveDevices?: boolean;
   canViewElearning?: boolean;
   canViewEmployees?: boolean;
+  canViewRnd?: boolean;
   onOpenAccess?: () => void;
   onLogout?: () => void;
 }
@@ -53,13 +54,15 @@ export const Layout: React.FC<LayoutProps> = ({
   canViewInteractiveDevices = true,
   canViewElearning = true,
   canViewEmployees = true, 
+  canViewRnd = false,
   onOpenAccess, 
   onLogout 
 }) => {
-  const tabs: { key: LayoutProps['activeTab']; label: string; icon: LucideIcon }[] = [
+  const availableTabs: { key: LayoutProps['activeTab']; label: string; icon: LucideIcon }[] = [
     { key: 'courses', label: 'Khóa học STEM', icon: Cuboid },
     { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
     { key: 'reports', label: 'Báo cáo', icon: ChartNoAxesCombined },
+    { key: 'rnd', label: 'Nghiên cứu & phát triển', icon: FlaskConical },
     { key: 'inventory', label: 'Kho hàng', icon: Package },
     { key: 'stocktake', label: 'Kiểm kho', icon: ScanBarcode },
     { key: 'packages', label: 'Gói thiết bị', icon: Layers },
@@ -70,7 +73,9 @@ export const Layout: React.FC<LayoutProps> = ({
     { key: 'interactiveDevices', label: 'Thiết bị tương tác', icon: RadioTower },
     { key: 'employees', label: 'Nhân sự', icon: Users },
     { key: 'elearning', label: 'Elearning', icon: GraduationCap }
-  ].filter(tab =>
+  ];
+  const tabs = availableTabs.filter(tab =>
+    (tab.key !== 'rnd' || canViewRnd) &&
     (tab.key !== 'courses' || canViewCourses) &&
     (tab.key !== 'dashboard' || canViewDashboard) &&
     (tab.key !== 'reports' || canViewReports) &&
@@ -93,7 +98,7 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className="flex h-screen bg-slate-50 text-[13px] md:text-[14px]">
       {/* Sidebar */}
-      <aside className="w-56 bg-slate-900 text-white flex flex-col hidden md:flex">
+      <aside className="w-56 shrink-0 bg-slate-900 text-white flex flex-col hidden md:flex">
         <div className="p-4">
           <h1 className="text-lg font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
             EINSTEIN BUS _ AI
@@ -101,7 +106,7 @@ export const Layout: React.FC<LayoutProps> = ({
           <p className="text-[11px] text-slate-400 mt-1">Quản lý kho sự kiện thông minh</p>
         </div>
 
-        <nav className="flex-1 px-3 space-y-1 mt-3">
+        <nav className="flex-1 min-h-0 overflow-y-auto px-3 space-y-1 mt-3">
           {tabs.map(tab => {
             const isActive = activeTab === tab.key;
             return (
@@ -112,8 +117,8 @@ export const Layout: React.FC<LayoutProps> = ({
                   isActive ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}
               >
-                <tab.icon size={20} />
-                <span className="font-medium text-sm">{tab.label}</span>
+                <tab.icon size={20} className="shrink-0" />
+                <span className="font-medium text-sm text-left">{tab.label}</span>
               </button>
             );
           })}

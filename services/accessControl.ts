@@ -88,6 +88,15 @@ export const ACCESS_PERMISSION_GROUPS: { group: string; items: { key: AccessPerm
     ]
   },
   {
+    group: 'Nghiên cứu & phát triển',
+    items: [
+      { key: 'RND_VIEW', label: 'Xem mục tiêu, dự án và việc của đội' },
+      { key: 'RND_EDIT', label: 'Tạo/sửa mục tiêu, dự án và nhiệm vụ' },
+      { key: 'RND_APPROVE', label: 'Nghiệm thu và xác nhận kết quả' },
+      { key: 'RND_ARCHIVE', label: 'Lưu trữ dự án' }
+    ]
+  },
+  {
     group: 'He thong',
     items: [
       { key: 'LOGS_VIEW', label: 'Xem nhat ky he thong' },
@@ -126,7 +135,8 @@ const MODULE_VIEW_DEPENDENCIES: { view: AccessPermission; related: AccessPermiss
   { view: 'SALES_VIEW', related: ['SALES_EDIT', 'SALES_DELETE'] },
   { view: 'ELEARNING_VIEW', related: ['ELEARNING_EDIT'] },
   { view: 'EDUCATION_VIEW', related: ['EDUCATION_EDIT'] },
-  { view: 'INTERACTIVE_DEVICES_VIEW', related: ['INTERACTIVE_DEVICES_EDIT'] }
+  { view: 'INTERACTIVE_DEVICES_VIEW', related: ['INTERACTIVE_DEVICES_EDIT'] },
+  { view: 'RND_VIEW', related: ['RND_EDIT', 'RND_APPROVE', 'RND_ARCHIVE'] }
 ];
 
 export const normalizePhone = (value: string) => value.replace(/[^0-9]/g, '');
@@ -134,7 +144,7 @@ export const normalizePhone = (value: string) => value.replace(/[^0-9]/g, '');
 export const getDefaultPermissionsForRole = (role: AccessRole): AccessPermission[] => {
   if (role === 'MANAGER') {
     return ALL_ACCESS_PERMISSIONS.filter(
-      p => !p.endsWith('_DELETE') && p !== 'ACCESS_MANAGE' && p !== 'LOGS_VIEW'
+      p => !p.endsWith('_DELETE') && p !== 'ACCESS_MANAGE' && p !== 'LOGS_VIEW' && !p.startsWith('RND_')
     );
   }
   if (role === 'STAFF') {

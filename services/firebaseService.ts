@@ -1,8 +1,8 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, onSnapshot, Unsubscribe, runTransaction, writeBatch } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, getDocsFromServer, deleteDoc, onSnapshot, Unsubscribe, runTransaction, writeBatch } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { AppState, LogEntry } from '../types';
+import { AppState, LogEntry, RDGoal, RDProject, RDTask, RDUpdate } from '../types';
 
 // Helper to safely get environment variables (same pattern as geminiService)
 const getEnvVar = (key: string): string | undefined => {
@@ -59,6 +59,16 @@ export const uploadBroadcastAudioFile = async (
   return { url, fullPath: path };
 };
 
+export const RD_STATE_KEYS = ['rdGoals', 'rdProjects', 'rdTasks', 'rdUpdates'] as const;
+export type RDStateKey = typeof RD_STATE_KEYS[number];
+export interface RDRecordMap {
+  rdGoals: RDGoal;
+  rdProjects: RDProject;
+  rdTasks: RDTask;
+  rdUpdates: RDUpdate;
+}
+export type ResearchDevelopmentState = { [K in RDStateKey]: RDRecordMap[K][] };
+
 export const PERSISTED_STATE_KEYS = [
   'inventory',
   'events',
@@ -86,7 +96,8 @@ export const PERSISTED_STATE_KEYS = [
   'makerPayments',
   'makerProducts',
   'makerCertificates',
-  'makerAnnouncements'
+  'makerAnnouncements',
+  ...RD_STATE_KEYS
 ] as const;
 
 export type PersistedStateKey = typeof PERSISTED_STATE_KEYS[number];
@@ -118,7 +129,11 @@ const PERSISTED_COLLECTIONS: Record<PersistedStateKey, string> = {
   makerPayments: 'makerPayments',
   makerProducts: 'makerProducts',
   makerCertificates: 'makerCertificates',
-  makerAnnouncements: 'makerAnnouncements'
+  makerAnnouncements: 'makerAnnouncements',
+  rdGoals: 'rdGoals',
+  rdProjects: 'rdProjects',
+  rdTasks: 'rdTasks',
+  rdUpdates: 'rdUpdates'
 };
 
 const COLLECTION_MODEL_META_PATH = ['systemMeta', 'collectionModel'] as const;
@@ -205,7 +220,8 @@ const writeVersionedRecord = async <T extends { id: string }>(
   key: PersistedStateKey,
   entity: T,
   expectedVersion: number,
-  actor?: PersistedActor | null
+  actor?: PersistedActor | null,
+  options: { mustCreate?: boolean; preserveCreatedAt?: boolean } = {}
 ): Promise<VersionedWriteResult<T>> => {
   await initializeAuth();
   const ref = getCollectionDocRef(key, entity.id);
@@ -225,13 +241,17 @@ const writeVersionedRecord = async <T extends { id: string }>(
         return hydratePersistedRecord<T>(key, entity.id, nextDoc);
       }
 
-      if (remoteVersion !== expectedVersion) {
+      if (options.mustCreate || remoteVersion !== expectedVersion) {
         const err = new Error('VERSION_CONFLICT');
         (err as any).remoteDoc = hydratePersistedRecord<T>(key, entity.id, snap.data() as Record<string, any>);
         throw err;
       }
 
-      const nextDoc = buildVersionedRecord(entity, actor, remoteVersion + 1);
+      const existing = snap.data() as Record<string, any>;
+      const content = options.preserveCreatedAt && existing.createdAt
+        ? { ...entity, createdAt: existing.createdAt }
+        : entity;
+      const nextDoc = buildVersionedRecord(content, actor, remoteVersion + 1);
       transaction.set(ref, nextDoc);
       return hydratePersistedRecord<T>(key, entity.id, nextDoc);
     });
@@ -242,6 +262,45 @@ const writeVersionedRecord = async <T extends { id: string }>(
     }
     throw error;
   }
+};
+
+export class RDPersistenceConflictError extends Error {
+  readonly code: 'RND_VERSION_CONFLICT' | 'RND_RECORD_MISSING';
+  constructor(public readonly key: RDStateKey, public readonly recordId: string, public readonly remoteDoc?: RDRecordMap[RDStateKey]) {
+    super(remoteDoc
+      ? 'Bản ghi đã được thay đổi ở phiên khác. Bản nháp vẫn được giữ; hãy tải dữ liệu mới và đối chiếu trước khi lưu lại.'
+      : 'Bản ghi không còn tồn tại. Bản nháp vẫn được giữ; hãy tải lại dữ liệu để kiểm tra.');
+    this.name = 'RDPersistenceConflictError';
+    this.code = remoteDoc ? 'RND_VERSION_CONFLICT' : 'RND_RECORD_MISSING';
+  }
+}
+
+// R&D saves use the version captured when the editor opened, never the latest
+// global state version. Callers commit to UI state only after this resolves.
+export const saveResearchDevelopmentRecord = async <K extends RDStateKey>(
+  key: K,
+  record: RDRecordMap[K],
+  actor?: PersistedActor | null
+): Promise<RDRecordMap[K]> => {
+  if (!RD_STATE_KEYS.includes(key) || typeof record.id !== 'string' || !record.id.trim() || record.id.includes('/')) {
+    throw new Error('Bản ghi nghiên cứu & phát triển không có ID hợp lệ.');
+  }
+  const expectedVersion = record.version ?? 0;
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
+    throw new Error('Phiên bản bản ghi không hợp lệ. Hãy tải lại dữ liệu trước khi lưu.');
+  }
+  const safeActor = actor
+    ? Object.fromEntries(Object.entries({ id: actor.id, name: actor.name, role: actor.role }).filter(([, value]) => value !== undefined))
+    : null;
+  const result = await writeVersionedRecord<RDRecordMap[K]>(
+    key,
+    { ...record, createdAt: record.createdAt || new Date().toISOString() },
+    expectedVersion,
+    safeActor,
+    { mustCreate: expectedVersion === 0, preserveCreatedAt: true }
+  );
+  if (result.status === 'saved') return result.doc;
+  throw new RDPersistenceConflictError(key, record.id, result.status === 'conflict' ? result.remoteDoc : undefined);
 };
 
 const deleteVersionedRecord = async <T extends { id: string }>(
@@ -375,10 +434,12 @@ export const initializeAuth = (): Promise<void> => {
   });
 };
 
-export const loadCollectionState = async (): Promise<Partial<AppState>> => {
+export const loadCollectionState = async (
+  options: { excludeKeys?: readonly PersistedStateKey[] } = {}
+): Promise<Partial<AppState>> => {
   await initializeAuth();
   const entries = await Promise.all(
-    PERSISTED_STATE_KEYS.map(async key => {
+    PERSISTED_STATE_KEYS.filter(key => !options.excludeKeys?.includes(key)).map(async key => {
       const snap = await getDocs(collection(db, getCollectionName(key)));
       const rows = snap.docs.map(docSnap => hydratePersistedRecord<any>(key, docSnap.id, docSnap.data() as Record<string, any>));
       return [key, sortPersistedRecords(key, rows)] as const;
@@ -389,6 +450,18 @@ export const loadCollectionState = async (): Promise<Partial<AppState>> => {
     (acc as any)[key] = rows;
     return acc;
   }, {} as Partial<AppState>);
+};
+
+// A successful reload means all four collections came from the server. A denied
+// or offline request rejects without returning a partially refreshed snapshot.
+export const loadResearchDevelopmentState = async (): Promise<ResearchDevelopmentState> => {
+  await initializeAuth();
+  const entries = await Promise.all(RD_STATE_KEYS.map(async key => {
+    const snap = await getDocsFromServer(collection(db, getCollectionName(key)));
+    const rows = snap.docs.map(docSnap => hydratePersistedRecord<RDRecordMap[typeof key]>(key, docSnap.id, { ...docSnap.data(), id: docSnap.id }));
+    return [key, rows] as const;
+  }));
+  return Object.fromEntries(entries) as ResearchDevelopmentState;
 };
 
 export const subscribeToCollectionState = (
@@ -406,7 +479,8 @@ export const subscribeToCollectionState = (
 
 export const ensureCollectionModelInitialized = async (
   seedState: AppState,
-  actor?: PersistedActor | null
+  actor?: PersistedActor | null,
+  options: { excludeKeys?: readonly PersistedStateKey[] } = {}
 ): Promise<'collections' | 'migrated-legacy' | 'seeded-defaults'> => {
   await initializeAuth();
 
@@ -416,8 +490,9 @@ export const ensureCollectionModelInitialized = async (
     return 'collections';
   }
 
-  const existingCollectionState = await loadCollectionState();
-  const hasExistingDocs = PERSISTED_STATE_KEYS.some(key => ((existingCollectionState as any)[key] || []).length > 0);
+  const includedKeys = PERSISTED_STATE_KEYS.filter(key => !options.excludeKeys?.includes(key));
+  const existingCollectionState = await loadCollectionState(options);
+  const hasExistingDocs = includedKeys.some(key => ((existingCollectionState as any)[key] || []).length > 0);
   if (hasExistingDocs) {
     await setDoc(metaRef, {
       initialized: true,
@@ -435,7 +510,7 @@ export const ensureCollectionModelInitialized = async (
   const persistable = toPersistableState(sourceState);
   const batch = writeBatch(db);
 
-  PERSISTED_STATE_KEYS.forEach(key => {
+  includedKeys.forEach(key => {
     const records = ((persistable as any)[key] || []) as Array<{ id: string }>;
     records.forEach(record => {
       const nextDoc = buildVersionedRecord(record, actor, 1);
@@ -461,7 +536,8 @@ type PersistConflict = {
 export const syncCollectionStateDiff = async (
   previousState: Partial<AppState>,
   nextState: Partial<AppState>,
-  actor?: PersistedActor | null
+  actor?: PersistedActor | null,
+  options: { excludeKeys?: readonly PersistedStateKey[] } = {}
 ): Promise<{
   nextState: Partial<AppState>;
   remoteOverrides: Partial<AppState>;
@@ -472,6 +548,7 @@ export const syncCollectionStateDiff = async (
   const conflicts: PersistConflict[] = [];
 
   for (const key of PERSISTED_STATE_KEYS) {
+    if (options.excludeKeys?.includes(key)) continue;
     const previousRows = (((previousState as any)[key] || []) as any[]).map(row => ({ ...row }));
     const currentRows = (((nextState as any)[key] || []) as any[]).map(row => ({ ...row }));
 
