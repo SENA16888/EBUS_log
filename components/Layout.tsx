@@ -2,14 +2,14 @@
 import React from 'react';
 import { 
   LayoutDashboard, Package, CalendarDays, 
-  Settings, Layers, Users, FileText, BookOpen, ShoppingBag, LucideIcon, GraduationCap, LogOut, ClipboardList, ScanBarcode, LibraryBig, RadioTower, ChartNoAxesCombined, Cuboid, FlaskConical
+  Settings, Layers, Users, FileText, BookOpen, ShoppingBag, LucideIcon, GraduationCap, LogOut, ClipboardList, ScanBarcode, LibraryBig, RadioTower, ChartNoAxesCombined, Cuboid
 } from 'lucide-react';
 import { ActivityLog } from './ActivityLog';
 import { LogEntry, UserAccount } from '../types';
 
 interface LayoutProps {
   children: React.ReactNode;
-  activeTab: 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs' | 'rnd';
+  activeTab: 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
   onTabChange: (tab: LayoutProps['activeTab']) => void;
   logs: LogEntry[];
   currentUser?: UserAccount | null;
@@ -28,7 +28,6 @@ interface LayoutProps {
   canViewInteractiveDevices?: boolean;
   canViewElearning?: boolean;
   canViewEmployees?: boolean;
-  canViewRnd?: boolean;
   onOpenAccess?: () => void;
   onLogout?: () => void;
 }
@@ -54,7 +53,6 @@ export const Layout: React.FC<LayoutProps> = ({
   canViewInteractiveDevices = true,
   canViewElearning = true,
   canViewEmployees = true, 
-  canViewRnd = false,
   onOpenAccess, 
   onLogout 
 }) => {
@@ -62,7 +60,6 @@ export const Layout: React.FC<LayoutProps> = ({
     { key: 'courses', label: 'Khóa học STEM', icon: Cuboid },
     { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
     { key: 'reports', label: 'Báo cáo', icon: ChartNoAxesCombined },
-    { key: 'rnd', label: 'Nghiên cứu & phát triển', icon: FlaskConical },
     { key: 'inventory', label: 'Kho hàng', icon: Package },
     { key: 'stocktake', label: 'Kiểm kho', icon: ScanBarcode },
     { key: 'packages', label: 'Gói thiết bị', icon: Layers },
@@ -75,7 +72,6 @@ export const Layout: React.FC<LayoutProps> = ({
     { key: 'elearning', label: 'Elearning', icon: GraduationCap }
   ];
   const tabs = availableTabs.filter(tab =>
-    (tab.key !== 'rnd' || canViewRnd) &&
     (tab.key !== 'courses' || canViewCourses) &&
     (tab.key !== 'dashboard' || canViewDashboard) &&
     (tab.key !== 'reports' || canViewReports) &&

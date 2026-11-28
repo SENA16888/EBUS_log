@@ -17,10 +17,7 @@ import { EducationContentManager } from './components/EducationContentManager';
 import { InteractiveDeviceManager } from './components/InteractiveDeviceManager';
 import { ReportManager } from './components/ReportManager';
 import { MakerCourseManager } from './components/MakerCourseManager';
-import { ResearchDevelopmentManager } from './components/ResearchDevelopmentManager';
-import { RDMutation } from './types';
-import { applyRDMutation, normalizeRDState, validateRDMutation } from './services/researchDevelopmentService';
-import { RD_STATE_KEYS, loadResearchDevelopmentState, saveResearchDevelopmentRecord } from './services/firebaseService';
+import { RD_STATE_KEYS } from './services/firebaseService';
 import { AppState, InventoryItem, Event, EventStatus, Transaction, TransactionType, ComboPackage, Employee, Quotation, EventStaffAllocation, EventStaffRegistration, EventExpense, EventAdvanceRequest, LogEntry, ChecklistDirection, ChecklistStatus, ChecklistSignature, EventChecklist, EventPreparationEntry, EventInventoryIncidentType, LearningAttempt, LearningProfile, AccessPermission, UserAccount, LearningTrack, InventoryReceipt, InventoryReceiptItem, ActiveSession, PayrollAdjustment, InventoryAuditSession, InventoryAuditItem, InventoryAuditBaseline, InventoryAuditScope, EducationActivity, EducationLessonLink, InteractiveDeviceProfile, HouseOperationInstance } from './types';
 import { MOCK_INVENTORY, MOCK_EVENTS, MOCK_TRANSACTIONS, MOCK_PACKAGES, MOCK_EMPLOYEES, MOCK_LEARNING_TRACKS, MOCK_CAREER_RANKS, DEFAULT_USER_ACCOUNTS, MOCK_INVENTORY_RECEIPTS, MOCK_EDUCATION_ACTIVITIES, MOCK_INTERACTIVE_DEVICES, MOCK_MAKER_ACADEMIC_YEARS, MOCK_MAKER_ANNOUNCEMENTS, MOCK_MAKER_ATTENDANCE, MOCK_MAKER_CERTIFICATES, MOCK_MAKER_CLASSES, MOCK_MAKER_CLASS_SESSIONS, MOCK_MAKER_ENROLLMENTS, MOCK_MAKER_PAYMENTS, MOCK_MAKER_PRODUCTS, MOCK_MAKER_STUDENTS } from './constants';
 import { MessageSquare } from 'lucide-react';
@@ -42,7 +39,7 @@ const getEventStaffSessions = (staff?: Pick<EventStaffAllocation, 'session' | 's
 const getEventStaffAllocationKey = (staff: EventStaffAllocation, index?: number) =>
   staff.id || staff.autoKey || `${staff.employeeId}-${staff.shiftDate || 'no-date'}-${getEventStaffSessions(staff).join('-') || staff.session || 'no-session'}-${index ?? 0}`;
 
-type AppTab = 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs' | 'rnd';
+type AppTab = 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
 
 const PRIMARY_CONTENT_PROGRAM_ID = 'primary-content-program';
 
@@ -356,17 +353,8 @@ const App: React.FC = () => {
   const [currentUserId, setCurrentUserId] = useState(() => {
     return localStorage.getItem('ebus_current_user') || '';
   });
-  const currentUserIdRef = useRef(currentUserId);
-  currentUserIdRef.current = currentUserId;
   
   const [appState, setAppState] = useState<AppState>(() => createInitialAppState());
-  const appStateRef = useRef(appState);
-  appStateRef.current = appState;
-  const [rndLoadedAt, setRndLoadedAt] = useState<string | null>(null);
-  const [rndBusy, setRndBusy] = useState(false);
-  const [rndLoadError, setRndLoadError] = useState('');
-  const rndOperationRef = useRef(false);
-  const rndInitialLoadUserRef = useRef('');
   const [learningProfilesState, setLearningProfilesState] = useState<LearningProfile[]>([]);
   const [learningAttemptsState, setLearningAttemptsState] = useState<LearningAttempt[]>([]);
   const [learningTeamProfilesState, setLearningTeamProfilesState] = useState<LearningProfile[]>([]);
@@ -482,7 +470,6 @@ const App: React.FC = () => {
   const canViewDashboard = can('DASHBOARD_VIEW');
   const canViewReports = can('REPORTS_VIEW');
   const canViewCourses = can('COURSES_VIEW');
-  const canViewRnd = can('RND_VIEW');
   const canViewInventory = can('INVENTORY_VIEW');
   const canViewStocktake = canViewInventory;
   const canViewPackages = can('PACKAGES_VIEW');
@@ -499,7 +486,6 @@ const App: React.FC = () => {
     (canViewDashboard && 'dashboard') ||
     (canViewReports && 'reports') ||
     (canViewCourses && 'courses') ||
-    (canViewRnd && 'rnd') ||
     (canViewEvents && 'events') ||
     (canViewEducation && 'education') ||
     (canViewInteractiveDevices && 'interactiveDevices') ||
@@ -512,85 +498,6 @@ const App: React.FC = () => {
     (canViewElearning && 'elearning') ||
     (canViewLogs && 'logs') ||
     'dashboard';
-
-  const handleReloadResearchDevelopment = async () => {
-    if (!canViewRnd || currentUser?.isActive === false) throw new Error('Bạn chưa được cấp quyền xem R&D.');
-    if (isLoading || rndOperationRef.current) throw new Error('Đang xử lý dữ liệu. Vui lòng thử lại sau.');
-    rndOperationRef.current = true;
-    setRndBusy(true);
-    const requestUserId = currentUserId;
-    const stillAuthorized = () => {
-      const account = appStateRef.current.userAccounts?.find(user => user.id === requestUserId);
-      return currentUserIdRef.current === requestUserId && account?.isActive !== false && hasPermission(account, 'RND_VIEW');
-    };
-    try {
-      const loaded = normalizeRDState(await loadResearchDevelopmentState());
-      if (!stillAuthorized()) return;
-      appStateRef.current = { ...appStateRef.current, ...loaded };
-      setAppState(prev => ({ ...prev, ...loaded }));
-      setRndLoadedAt(new Date().toISOString());
-      setRndLoadError('');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Không thể tải dữ liệu R&D từ máy chủ.';
-      if (stillAuthorized()) setRndLoadError(message);
-      throw error;
-    } finally {
-      rndOperationRef.current = false;
-      setRndBusy(false);
-    }
-  };
-
-  const handleSaveResearchDevelopment = async (mutation: RDMutation) => {
-    const latestState = appStateRef.current;
-    const actor = latestState.userAccounts?.find(account => account.id === currentUserId);
-    const errors = validateRDMutation(mutation, latestState, actor);
-    if (errors.length) throw new Error(errors.join('\n'));
-    if (!rndLoadedAt) throw new Error('Cần tải dữ liệu R&D từ máy chủ thành công trước khi lưu.');
-    if (isLoading || rndOperationRef.current) throw new Error('Đang xử lý dữ liệu. Vui lòng thử lại sau.');
-    rndOperationRef.current = true;
-    setRndBusy(true);
-    try {
-      // Await the versioned transaction. Neither state nor the draft is marked
-      // saved until Firebase confirms; the shared autosave skips these keys.
-      const persistedActor = actor ? { id: actor.id, name: actor.name, role: actor.role } : null;
-      let saved: RDMutation;
-      switch (mutation.kind) {
-        case 'goal':
-          saved = { kind: 'goal', record: await saveResearchDevelopmentRecord('rdGoals', mutation.record, persistedActor) };
-          break;
-        case 'project':
-          saved = { kind: 'project', record: await saveResearchDevelopmentRecord('rdProjects', mutation.record, persistedActor) };
-          break;
-        case 'task':
-          saved = { kind: 'task', record: await saveResearchDevelopmentRecord('rdTasks', mutation.record, persistedActor) };
-          break;
-        case 'update':
-          saved = { kind: 'update', record: await saveResearchDevelopmentRecord('rdUpdates', mutation.record, persistedActor) };
-          break;
-      }
-      const activeActor = appStateRef.current.userAccounts?.find(account => account.id === currentUserId);
-      if (currentUserIdRef.current !== currentUserId || activeActor?.isActive === false || !hasPermission(activeActor, 'RND_VIEW')) return;
-      appStateRef.current = { ...appStateRef.current, ...applyRDMutation(appStateRef.current, saved) };
-      setAppState(prev => ({ ...prev, ...applyRDMutation(prev, saved) }));
-      const labels = { goal: 'mục tiêu', project: 'dự án', task: 'công việc', update: 'ghi chú' };
-      addLog(`Đã lưu ${labels[saved.kind]} R&D`, 'SUCCESS', actor);
-    } finally {
-      rndOperationRef.current = false;
-      setRndBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!currentUserId || !canViewRnd) {
-      rndInitialLoadUserRef.current = '';
-      setRndLoadedAt(null);
-      return;
-    }
-    if (isLoading || rndOperationRef.current || activeTab !== 'rnd' || rndInitialLoadUserRef.current === currentUserId) return;
-    rndInitialLoadUserRef.current = currentUserId;
-    setRndLoadedAt(null);
-    void handleReloadResearchDevelopment().catch(() => undefined);
-  }, [activeTab, isLoading, currentUserId, canViewRnd, rndBusy]);
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
@@ -679,7 +586,6 @@ const App: React.FC = () => {
       dashboard: canViewDashboard,
       reports: canViewReports,
       courses: canViewCourses,
-      rnd: canViewRnd,
       inventory: canViewInventory,
       stocktake: canViewStocktake,
       events: canViewEvents,
@@ -701,7 +607,6 @@ const App: React.FC = () => {
     canViewDashboard,
     canViewReports,
     canViewCourses,
-    canViewRnd,
     canViewEmployees,
     canViewInventory,
     canViewStocktake,
@@ -2892,7 +2797,6 @@ const App: React.FC = () => {
       canViewDashboard={canViewDashboard}
       canViewReports={canViewReports}
       canViewCourses={canViewCourses}
-      canViewRnd={canViewRnd}
       canViewInventory={canViewInventory}
       canViewStocktake={canViewStocktake}
       canViewPackages={canViewPackages}
@@ -2908,19 +2812,6 @@ const App: React.FC = () => {
     >
       {activeTab === 'dashboard' && canViewDashboard && <Dashboard appState={appState} />}
       {activeTab === 'reports' && canViewReports && <ReportManager appState={appState} />}
-      {activeTab === 'rnd' && canViewRnd && currentUser && (
-        <ResearchDevelopmentManager
-          key={currentUser.id}
-          state={appState}
-          currentUser={currentUser}
-          currentEmployeeId={currentEmployeeId}
-          onSave={handleSaveResearchDevelopment}
-          onReload={handleReloadResearchDevelopment}
-          loadedAt={rndLoadedAt}
-          loading={isLoading || rndBusy}
-          loadError={rndLoadError}
-        />
-      )}
       {activeTab === 'courses' && canViewCourses && (
         <MakerCourseManager
           students={appState.makerStudents || []}
