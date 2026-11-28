@@ -13,6 +13,7 @@ import {
 import { EventExportModal } from './EventExportModal';
 import { EventDossierExportModal } from './EventDossierExportModal';
 import { EventChecklist } from './EventChecklist';
+import { EventScheduleEditor } from './EventScheduleEditor';
 import { EinsteinHouseOS, EinsteinHouseModuleTab } from './EinsteinHouseOS';
 import { calcLineTotal } from '../services/pricing';
 import {
@@ -4387,21 +4388,15 @@ export const EventManager: React.FC<EventManagerProps> = ({
                     {staffSearchTerm && assignableEmployees.length === 0 && (
                       <p className="text-xs text-amber-600">Không tìm thấy nhân sự đang làm phù hợp.</p>
                     )}
-                      {/* Shift picker: show dates between start and end and allow picking Sáng/Chiều/Tối */}
+                      {/* Shift picker follows the event's deployment schedule. */}
                       {selectedEvent && (
                         <div className="mt-3">
                           <p className="text-xs font-black text-gray-400 uppercase mb-2">Chọn ngày & ca (tối đa 2 ca)</p>
                           <div className="flex gap-2 overflow-auto pb-2">
                             {(() => {
-                              const start = new Date(selectedEvent.startDate);
-                              const end = new Date(selectedEvent.endDate || selectedEvent.startDate);
-                              const dates: Date[] = [];
-                              for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-                                dates.push(new Date(d));
-                              }
-                              return dates.map(dt => {
-                                const iso = dt.toISOString().slice(0,10);
-                                const display = dt.toLocaleDateString('vi-VN');
+                              return getEventSchedule(selectedEvent).map(scheduleItem => {
+                                const iso = scheduleItem.date;
+                                const display = new Date(`${iso}T00:00:00`).toLocaleDateString('vi-VN');
                                 return (
                                   <div key={iso} className="min-w-[140px] p-2 bg-white rounded-lg border border-slate-100">
                                     <div className="text-[12px] font-black text-slate-600">{display}</div>
@@ -4969,6 +4964,22 @@ export const EventManager: React.FC<EventManagerProps> = ({
                           <label className="block text-[10px] font-black text-gray-400 uppercase mb-1">Ngày tổ chức + Thứ</label>
                           <input className="w-full border rounded-xl p-3 text-sm bg-slate-50" value={eventDateLabel || 'Chưa cập nhật'} readOnly />
                         </div>
+                        <EventScheduleEditor
+                          key={selectedEvent.id}
+                          schedule={getEventSchedule(selectedEvent)}
+                          canEdit={canEditProfile && !!onUpdateEvent}
+                          onSave={schedule => {
+                            if (!canEditProfile || !onUpdateEvent || !schedule.length) return;
+                            onUpdateEvent(selectedEvent.id, {
+                              schedule,
+                              startDate: schedule[0].date,
+                              endDate: schedule[schedule.length - 1].date,
+                              session: schedule[0].sessions[0]
+                            });
+                            setSelectedShiftDate('');
+                            setSelectedSessions([]);
+                          }}
+                        />
                         <div className="grid grid-cols-3 gap-2">
                           <div className="col-span-2">
                             <label className="block text-[10px] font-black text-gray-400 uppercase mb-1">Khung giờ chương trình</label>
