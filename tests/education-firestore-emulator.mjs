@@ -16,9 +16,10 @@ test('Firestore emulator: migration, retry, native projections, scoped refs, rea
   assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:14319','Only run against the isolated loopback emulator');
   const app=initializeApp({projectId:'demo-education-p3'});
   const db=getFirestore(app);
-  const localActors=actors.map(a=>({...a,sources:['event','inventory','course','package','quotation']}));
+  const localActors=actors.map(a=>({...a,sources:['event','inventory','course','package','quotation','rdProject']}));
   await Promise.all(localActors.map(a=>db.collection('userAccounts').doc(a.id).set({isActive:true,role:'ADMIN'})));
   await db.collection('inventoryItems').doc('paper').set({name:'Giấy',availableQuantity:50,unitCost:500});
+  await db.collection('rdProjects').doc('rd-paper').set({title:'Hình học thực hành'});
   await db.collection('events').doc('pilot-event').set({name:'Ngày hội mẫu'});
   const api=handler(null,{authenticate:req=>localActors.find(a=>a.id==='pilot-'+req.headers['x-fixture']),
     run:(actor,work)=>runFirestore(db,actor,work),extra:extendedApi});

@@ -114,7 +114,13 @@ export async function extendedApi({store,actor,path,req,params}){
    const programs=programList(store,actor,params.preview==='1');
    const deliveries=store.all('delivery').filter(d=>(!params.refType || d.refType===params.refType) && (!params.refId || d.refId===params.refId));
    const counts=params.preview!=='1' && can(actor,'review')?{cores:store.all('core').length,variants:store.all('variant').length,tests:store.all('test').length,deliveries:store.all('delivery').length,feedback:store.all('feedback').length,channelUses:store.all('usage').length,approvals:store.all('revision').filter(r=>r.status==='APPROVED_INTERNAL').length}:null;
-   return {programs,deliveries,counts,feedback:params.preview!=='1' && can(actor,'review')?store.all('feedback'):[],refs:(can(actor,'edit') && params.preview!=='1'?['event','course']:[]).flatMap(kind=>store.all(kind).filter(x=>!x.inactive).map(x=>({kind,id:x.id,name:x.name})))};
+   const feedback=params.preview!=='1' && can(actor,'review')?store.all('feedback').map(entry=>{
+     const variant=store.get('revision',entry.revision);
+     const id=variant?.data.rdTask || (variant?.data.coreRevision && store.get('revision',variant.data.coreRevision)?.data.rdTask);
+     const project=id && store.get('rdProject',id);
+     return project?{...entry,rdProject:{id:project.id,name:project.name}}:entry;
+   }):[];
+   return {programs,deliveries,counts,feedback,refs:(can(actor,'edit') && params.preview!=='1'?['event','course']:[]).flatMap(kind=>store.all(kind).filter(x=>!x.inactive).map(x=>({kind,id:x.id,name:x.name})))};
  }
  if(path==='program' && req.method==='POST')return programCommand(store,actor,await body(req));
  if(path==='estimate' && req.method==='POST'){requireRight(actor,'edit');return plan(store,await body(req));}

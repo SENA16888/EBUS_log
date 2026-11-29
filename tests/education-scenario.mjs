@@ -3,7 +3,7 @@ import {complete} from './education-helpers.mjs';
 
 export async function operationalScenario(request){
   const approve=async(kind,title,coreRevision)=>{
-    let row=await request('editor','change',{op:'create',kind,data:{...complete,title,...(coreRevision?{coreRevision}:{})}});
+    let row=await request('editor','change',{op:'create',kind,data:{...complete,title,rdTask:'rd-paper',...(coreRevision?{coreRevision}:{})}});
     const act=async(who,op,extra={})=>{
       row=await request(who,'change',{kind,id:row.id,version:row.version,op,reason:'Rà hồ sơ hình học mẫu',...extra});
     };
@@ -27,6 +27,6 @@ export async function operationalScenario(request){
   assert.equal(exported.program.stock[0].planned,12);
   await request('staff','program',{op:'feedback',delivery:delivery.id,revision:variant.revision,observation:'Cần thêm thời gian để so sánh hai nửa hình.'});
   const review=await request('reviewer','programs');
-  assert(review.feedback.some(f=>f.delivery===delivery.id && f.revision===variant.revision));
+  assert(review.feedback.some(f=>f.delivery===delivery.id && f.revision===variant.revision && f.rdProject?.id==='rd-paper'));
   return {core,variant,program,delivery};
 }
