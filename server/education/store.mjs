@@ -1,7 +1,9 @@
+import {isDeepStrictEqual} from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, createHash } from 'node:crypto';
+import {entity, fail} from './domain.mjs';
+export {entity, fail} from './domain.mjs';
 import { legacyRows } from '../../services/education/model.mjs';
-export function fail(message, status = 422) { throw Object.assign(Error(message),{status}); }
 export function openStore(path = ':memory:', readOnly=false) {
   const db = new DatabaseSync(path,{readOnly});
   if(!readOnly)db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
@@ -16,20 +18,30 @@ export function openStore(path = ':memory:', readOnly=false) {
     log:(actor,action,target)=>db.prepare('INSERT INTO audit(actor,action,target,at) VALUES(?,?,?,?)').run(actor,action,target,new Date().toISOString())
   };
 }
-export function entity(kind,id=randomUUID()) {
-  const prefix={core:'MOD',variant:'ACT',program:'PRG',collection:'COL'}[kind];
-  return {kind,id,code:prefix+'-'+createHash('sha256').update(id).digest('hex').slice(0,16).toUpperCase(),version:0,status:'DRAFT',approved:null,draft:null};
+function sourceHash(value){
+  const canonical=JSON.stringify(value,(_,v)=>v && typeof v==='object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])) : v);
+  return createHash('sha256').update(canonical).digest('hex');
 }
+
 export function migrate(store,albums,apply=false) {
-  const rows=legacyRows(albums), report={created:0,mapped:0,skipped:0,flagged:0,errors:[],albums:albums.map(a=>({id:a.id,count:a.themes.length})),sha256:createHash('sha256').update(JSON.stringify(albums)).digest('hex')};
+  const rows=legacyRows(albums), report={metadataBackfill:0,created:0,mapped:0,skipped:0,flagged:0,errors:[],albums:albums.map(a=>({id:a.id,count:a.themes.length})),sha256:createHash('sha256').update(JSON.stringify(albums)).digest('hex')};
   return store.tx(()=>{
     for(const row of rows){
       const prev=store.get(row.kind,row.id);
       const fingerprint=createHash('sha256').update(JSON.stringify(row.kind==='variant'?row.legacy:row.data)).digest('hex');
+      const canonicalHash=sourceHash(row.kind==='variant'?row.legacy:[row.legacy,row.data.members]);
       if(prev){
-        if(prev.importHash!==fingerprint){
+        // Object key order may differ between Firestore exports. Older collections
+        // have only the original hash, which remains the check until backfill.
+        const sameSource=prev.canonicalHash ? prev.canonicalHash===canonicalHash : prev.importHash===fingerprint ||
+          (row.kind==='variant' && prev.importHash && isDeepStrictEqual(prev.legacy,row.legacy));
+        if(!sameSource){
           report.errors.push({kind:row.kind,id:row.id,message:'ID đã có với nguồn khác. Cần đối chiếu thủ công.'});
           if(apply)fail('Nguồn đã thay đổi hoặc trùng ID: '+row.id,409);
+        }else if(row.kind==='collection' && !prev.legacy){
+          report.metadataBackfill++;
+          if(apply)store.put({...prev,canonicalHash,legacy:row.legacy});
         }
         report.skipped++;
         continue;
@@ -39,8 +51,8 @@ export function migrate(store,albums,apply=false) {
       if(row.kind==='variant')report.mapped++;
       if(!apply)continue;
       const item=entity(row.kind,row.id);
-      item.version=1;item.importHash=fingerprint;
-      if(row.kind==='collection'){item.data=row.data;}
+      item.version=1;item.importHash=fingerprint;item.canonicalHash=canonicalHash;
+      if(row.kind==='collection'){item.data=row.data;item.legacy=row.legacy;}
       else {
         item.status='LEGACY_UNVERIFIED';item.legacy=row.legacy;
         item.legacyRevision=randomUUID();
@@ -48,7 +60,7 @@ export function migrate(store,albums,apply=false) {
       }
       store.put(item);
     }
-    if(apply && report.created)store.log('migration','import',report.sha256);
+    if(apply && (report.created || report.metadataBackfill))store.log('migration','import',report.sha256);
     return report;
   });
 }

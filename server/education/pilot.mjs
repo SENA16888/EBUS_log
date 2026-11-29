@@ -13,7 +13,7 @@ export const albums=[{id:'pilot-halloween',name:'Halloween',category:'STEM',ageG
 export function seedPilot(store){
   if(store.get('setting','pilot'))return;
   migrate(store,albums,true);
-  for(const row of [{kind:'event',id:'pilot-event',name:'Đoàn EH thử nghiệm'},{kind:'course',id:'pilot-class',name:'Lớp thử nghiệm'},{kind:'inventory',id:'paper',name:'Giấy',quantity:50},{kind:'package',id:'kit-paper',name:'Bộ giấy',items:[{itemId:'paper',quantity:2}]}])store.put(row);
+  for(const row of [{kind:'event',id:'pilot-event',name:'Đoàn EH thử nghiệm'},{kind:'course',id:'pilot-class',name:'Lớp thử nghiệm'},{kind:'inventory',id:'paper',name:'Giấy',quantity:50,asOf:'2026-11-29T01:00:00.000Z'},{kind:'package',id:'kit-paper',name:'Bộ giấy',items:[{itemId:'paper',quantity:2}]}])store.put(row);
   for(const title of ['Vì sao đèn sáng khi mạch kín?','Quan sát hiện tượng tạo khí'])change(store,actors[0],{op:'create',kind:'core',data:{title,owner:actors[0].id}});
   store.put({kind:'setting',id:'pilot'});
 }

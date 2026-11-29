@@ -2911,12 +2911,12 @@ const App: React.FC = () => {
       {activeTab === 'education' && canViewEducation && (
         (import.meta as any).env.VITE_EDUCATION_V2 === 'true' ? <EducationLibrary
           accountId={currentUser?.id}
-          inventory={appState.inventory}
-          packages={appState.packages}
-          events={appState.events}
-          classes={appState.makerClasses}
-          learningTracks={appState.learningTracks}
-          onOpenLesson={handleOpenEducationLesson}
+          inventory={canViewInventory ? appState.inventory : []}
+          packages={canViewPackages ? appState.packages : []}
+          events={canViewEvents ? appState.events : []}
+          classes={canViewCourses ? appState.makerClasses : []}
+          learningTracks={canViewElearning ? appState.learningTracks : []}
+          onOpenLesson={canViewElearning ? handleOpenEducationLesson : undefined}
         /> :
         <EducationContentManager
           activities={appState.educationActivities || []}

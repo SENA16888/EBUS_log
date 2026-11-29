@@ -70,9 +70,9 @@ export function legacyRows(albums) {
   const names = new Map(), seen = new Set();
   for (const a of albums) for (const p of a.themes || []) names.set(normalize(p.name),(names.get(normalize(p.name)) || 0)+1);
   return albums.flatMap(a => {
-    if (!a.id || !Array.isArray(a.themes) || albums.filter(album=>album.id===a.id).length!==1) throw Error('Album thiếu/trùng ID hoặc thiếu danh sách dự án');
+    if (typeof a.id!=='string' || !a.id || !Array.isArray(a.themes) || albums.filter(album=>album.id===a.id).length!==1) throw Error('Album thiếu/trùng ID hoặc thiếu danh sách dự án');
     const projects = a.themes.map(p => {
-      if (!p.id || seen.has(p.id)) throw Error('Project thiếu hoặc trùng ID: '+p.id);
+      if (typeof p.id!=='string' || !p.id || seen.has(p.id)) throw Error('Project thiếu hoặc trùng ID: '+p.id);
       seen.add(p.id);
       const flags = [];
       if (!p.name || normalize(p.name) === 'du an moi') flags.push('Tên tạm');
@@ -84,6 +84,6 @@ export function legacyRows(albums) {
       return {kind:'variant',id:p.id,data,legacy:p};
     });
     const {themes,...metadata} = a;
-    return [{kind:'collection',id:a.id,data:{...metadata,title:a.name,members:projects.map(p=>({kind:p.kind,id:p.id}))}},...projects];
+    return [{kind:'collection',id:a.id,legacy:metadata,data:{...metadata,title:a.name,members:projects.map(p=>({kind:p.kind,id:p.id}))}},...projects];
   });
 }

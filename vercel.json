@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    {"source": "/api/education/:route*", "destination": "/api/education-v2?route=:route*"}
+  ]
+}

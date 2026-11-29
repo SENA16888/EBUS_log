@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import {LibraryBig,BookOpen,Search,ArrowLeft} from 'lucide-react';
-import {api,label,LibraryProps} from './client';
+import {api,label,LibraryProps,stagingLogin,signInStaff} from './client';
 import {Detail} from './Record';
 import {Programs} from './Programs';
 import {Resources} from './Resources';
@@ -24,7 +24,7 @@ export function EducationLibrary(props:LibraryProps){
  const kind=query.get('kind') || '';
  const create=async()=>{B(true);try{const r=await api('change',{op:'create',kind:newKind,data:{title}});open(newKind,r.id);N('');A('');}catch(e){E(e.message);}finally{B(false);}};
  return <section className="edu2"><header><LibraryBig/><strong>EDULAB</strong><span>Thư viện nội dung giáo dục</span>{rights.includes('edit')&&<button onClick={()=>P(!preview)}>{preview?'Quay lại quản trị':'Xem như nhân viên'}</button>}</header>
- {error&&<p role="alert">{error} <button onClick={()=>T(tick+1)}>Thử lại</button></p>}
+ {error&&<p role="alert">{error} {stagingLogin&&<button onClick={()=>signInStaff().then(()=>T(tick+1)).catch(e=>E(e.message))}>Xác minh tài khoản nhân viên</button>} <button onClick={()=>T(tick+1)}>Thử lại</button></p>}
  {loading&&!catalog&&<p>Đang tải thư viện…</p>}
  {catalog&&<main>{query.has('id')?<><button onClick={()=>{const p=new URLSearchParams(query);p.delete('id');p.delete('type');update(p);}}><ArrowLeft size={14}/> Thư viện</button><Detail key={query.get('id')+String(preview)} {...props} id={query.get('id')} kind={query.get('type')} rights={preview?['view']:rights} preview={preview} open={open} /></>:<>
  <h1>Thư viện nội dung giáo dục</h1><nav>{[['','Tất cả'],['core',label('core')],['variant',label('variant')],['collection',label('collection')],['program',label('program')]].map(([v,l])=><button aria-pressed={kind===v} key={v} onClick={()=>set('kind',v)}>{l}</button>)}</nav>

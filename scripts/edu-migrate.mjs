@@ -21,7 +21,7 @@ if(args[0]==='--compare-local'){
     const report=migrate(db,albums);
     if(apply && report.errors.length)throw Error('Dừng ghi: '+JSON.stringify(report.errors));
     let backupFile;
-    if(apply && existing && report.created){
+    if(apply && existing && (report.created || report.metadataBackfill)){
       backupFile=file+'.backup-'+randomUUID()+'.sqlite';
       await backup(db.db,backupFile);
     }

@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {nativeReference} from '../server/education/native.mjs';
 import {eligible} from '../server/education/workflow.mjs';
 import {openStore} from '../server/education/store.mjs';
 const [input,dbFile]=process.argv.slice(2);
@@ -6,13 +7,19 @@ if(!input)throw Error('node scripts/edu-references.mjs export.json [local.sqlite
 if(dbFile&&!dbFile.endsWith('.sqlite'))throw Error('File đích phải là SQLite');
 const source=JSON.parse(readFileSync(input,'utf8').replace(/^\uFEFF/,''));
 const s=openStore(dbFile||':memory:');
-try{s.tx(()=>{for(const [key,kind] of Object.entries({events:'event',makerClasses:'course',inventory:'inventory',packages:'package'})){
- for(const r of source[key]||[]){if(typeof r.id!=='string'||!r.id)throw Error('Thiếu ID '+key);
- const row={kind,id:r.id,name:String(r.name||r.id)};
- if(kind==='inventory'&&Number.isFinite(r.availableQuantity))row.quantity=r.availableQuantity;
- if(kind==='package')row.items=(r.items||[]).map(x=>({itemId:x.itemId,quantity:x.quantity}));
- s.put(row);}
- console.log(key,(source[key]||[]).length);}
+try{s.tx(()=>{for(const [key,kind] of Object.entries({events:'event',makerClasses:'course',inventory:'inventory',packages:'package',interactiveDevices:'device',learningTracks:'track',rdProjects:'rdProject',quotations:'quotation'})){
+ if(!Object.hasOwn(source,key))continue;
+ if(!Array.isArray(source[key]))throw Error('Danh mục không hợp lệ: '+key);
+ const ids=new Set();
+ for(const r of source[key]){
+   if(typeof r.id!=='string'||!r.id||ids.has(r.id))throw Error('Thiếu hoặc trùng ID '+key);
+   ids.add(r.id);
+   s.put(nativeReference(kind,r.id,r,source.asOf || null));
+ }
+ if(source.fullSnapshot===true)for(const old of s.all(kind)){
+   if(!ids.has(old.id))s.put({...old,inactive:true});
+ }
+ console.log(key,ids.size);}
  for(const policy of source.approvedEducationPolicies || []){
    if(!policy.approved || typeof policy.id!=='string' || !policy.approvedBy || !policy.asOf || !policy.currency || !Number.isFinite(policy.amount) || policy.amount<0)throw Error('Thiếu xác nhận chính sách giá');
    eligible(s,policy.revision,'variant');

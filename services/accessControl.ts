@@ -1,4 +1,4 @@
-import { AccessPermission, AccessRole, UserAccount } from '../types';
+import type { AccessPermission, AccessRole, UserAccount } from '../types';
 
 export const ACCESS_PERMISSION_VERSION = 6;
 

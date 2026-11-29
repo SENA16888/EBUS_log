@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {checkVersion,requireRight,need,can,eligible} from './workflow.mjs';
 import {safeUrl,normalize,fields} from '../../services/education/model.mjs';
-import {fail} from './store.mjs';
+import {fail} from './domain.mjs';
 import {body} from './api.mjs';
 export async function resourcesApi({store,actor,req,path,params}){
  requireRight(actor,'view');
@@ -15,7 +15,7 @@ export async function resourcesApi({store,actor,req,path,params}){
  if(path!=='resources')fail('Không tìm thấy',404);
  if(req.method==='GET'){
    requireRight(actor,'edit');
-   return {terms:store.all('term'),assets:store.all('asset'),templates:store.all('resourceTemplate')};
+   return {references:Object.fromEntries(['device','rdProject'].map(kind=>[kind,store.all(kind).filter(x=>!x.inactive).map(({id,name})=>({id,name}))])),terms:store.all('term'),assets:store.all('asset'),templates:store.all('resourceTemplate')};
  }
  if(req.method!=='POST')fail('Không hỗ trợ',405);
  requireRight(actor,'review');
