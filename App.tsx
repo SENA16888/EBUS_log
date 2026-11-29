@@ -14,6 +14,8 @@ import { Elearning } from './components/Elearning';
 import { AdminLogPage } from './components/AdminLogPage';
 import { EinsteinHouseOS } from './components/EinsteinHouseOS';
 import { EducationContentManager } from './components/EducationContentManager';
+import { EducationLibrary } from './components/education/Library';
+import { normalizeRDState } from './services/researchDevelopmentService';
 import { InteractiveDeviceManager } from './components/InteractiveDeviceManager';
 import { ReportManager } from './components/ReportManager';
 import { MakerCourseManager } from './components/MakerCourseManager';
@@ -2907,6 +2909,15 @@ const App: React.FC = () => {
         />
       )}
       {activeTab === 'education' && canViewEducation && (
+        (import.meta as any).env.VITE_EDUCATION_V2 === 'true' ? <EducationLibrary
+          accountId={currentUser?.id}
+          inventory={appState.inventory}
+          packages={appState.packages}
+          events={appState.events}
+          classes={appState.makerClasses}
+          learningTracks={appState.learningTracks}
+          onOpenLesson={handleOpenEducationLesson}
+        /> :
         <EducationContentManager
           activities={appState.educationActivities || []}
           inventory={appState.inventory}

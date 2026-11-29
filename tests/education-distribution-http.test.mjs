@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {eligible,change} from '../server/education/workflow.mjs';
+import {fixture,approved,approveDraft,editor,reviewer,staff} from './education-helpers.mjs';
+import {distributionApi,distributionCommand} from '../server/education/distribution.mjs';
+import {Readable} from 'node:stream';
+const request=data=>Object.assign(Readable.from([Buffer.from(JSON.stringify(data))]),{method:'POST'});
+test('private assets rejected, draft release refused, legitimate usage counted once',async()=>{
+ const store=fixture(),c=approved(store);
+ const draft=change(store,editor,{kind:'core',id:c.id,op:'save',version:store.get('core',c.id).version,data:{assets:[{id:'restricted',title:'Nội bộ',url:'https://example.org/private',rights:'UNKNOWN',visibility:'private'}]}});
+ const base={op:'prepare',scope:'web',targetKind:'core',copy:{title:'Triển lãm',summary:'Giới thiệu'}};
+ assert.throws(()=>distributionCommand(store,editor,{...base,revision:draft.revision}));
+ const rev=approveDraft(store,'core',c.id).revision;
+ assert.throws(()=>distributionCommand(store,editor,{...base,revision:rev,assetIds:['restricted']}));
+ const pub=distributionCommand(store,editor,{...base,revision:rev});
+ distributionCommand(store,reviewer,{op:'publish',id:pub.id,version:1,rightsConfirmed:true,previewConfirmed:true,privacyConfirmed:true});
+ const receipt={id:pub.id,scope:'web',receipt:'local-001'};
+ const use=actor=>distributionApi({store,actor,path:'usage',req:request(receipt),params:{}});
+ await assert.rejects(use(staff));await use({id:'web',rights:['usage']});await use({id:'web',rights:['usage']});assert.equal(store.all('usage').length,1);
+});
