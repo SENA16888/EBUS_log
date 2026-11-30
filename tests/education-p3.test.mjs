@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {albums} from '../server/education/pilot.mjs';
 import {exportAlbums} from '../scripts/edu-export.mjs';
-import {stagingEnabled} from '../server/education/staging.mjs';
+import {releaseConfig} from '../server/education/release.mjs';
 import {effectiveActor,staffIdentity} from '../server/education/firebase-identity.mjs';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -33,9 +33,9 @@ test('ordinary staff can read the catalog but every private route checks authent
 });
 
 test('staging entry is opt-in and excludes the production environment',()=>{
-  const env={EDU_STAGING_API:'true',EDU_STAGING_PROJECT_ID:'education-staging'};
-  assert(stagingEnabled(env));
-  for(const extra of [{EDU_STAGING_API:'false'},{VERCEL_ENV:'production'},{EDU_STAGING_PROJECT_ID:'ebus-log'},{FIREBASE_AUTH_EMULATOR_HOST:'local'}])assert(!stagingEnabled({...env,...extra}));
+  const env={VERCEL_ENV:'preview',VITE_EDUCATION_TARGET:'staging',VITE_EDUCATION_V2:'true',VITE_EDUCATION_STAFF_AUTH:'true',VITE_FIREBASE_PROJECT_ID:'education-staging',EDU_STAGING_API:'true',EDU_STAGING_PROJECT_ID:'education-staging',EDU_PRODUCTION_PROJECT_ID:'ebus-log'};
+  assert(releaseConfig(env));
+  for(const extra of [{EDU_STAGING_API:'false'},{VERCEL_ENV:'production'},{EDU_STAGING_PROJECT_ID:'ebus-log'},{FIREBASE_AUTH_EMULATOR_HOST:'local'}])assert(!releaseConfig({...env,...extra}));
 });
 
 test('Firebase verifier requests revocation checks, binds only approved nonanonymous staff',async()=>{

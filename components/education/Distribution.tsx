@@ -1,7 +1,10 @@
 import React,{useState,useEffect} from 'react';
-import {api,downloadEducation} from './client';
+import {api,downloadEducation,pilotTarget} from './client';
 const scopes={web:'Website',elearning:'Elearning',family:'Gia đình',partner:'Đối tác',school:'Giáo viên / trường',sale:'Sale'};
-export function Distribution({record,rights}:any){
+export function Distribution(props:any){
+ return pilotTarget?null:<DistributionPanel {...props}/>;
+}
+function DistributionPanel({record,rights}:any){
  const rev=record.revision;
  const [quotation,setQuotation]=useState('');
  const [state,S]=useState<any>(),[scope,C]=useState('web'),[copy,D]=useState<any>({}),[assetIds,I]=useState<string[]>([]),[offer,O]=useState(''),[reason,R]=useState(''),[error,E]=useState(''),[flags,F]=useState<any>({}),[busy,B]=useState(false);

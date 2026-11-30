@@ -28,6 +28,7 @@ import {
 } from '../services/staffCompensation';
 
 interface EventManagerProps {
+  educationV2?: boolean;
   events: Event[];
   inventory: InventoryItem[];
   packages?: ComboPackage[];
@@ -1256,6 +1257,7 @@ export const EventManager: React.FC<EventManagerProps> = ({
   educationActivities = [],
   learningTracks = [],
   currentUserId,
+  educationV2 = false,
   currentUserName,
   currentEmployeeId,
   canEdit = true,
@@ -3607,7 +3609,7 @@ export const EventManager: React.FC<EventManagerProps> = ({
               <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4">
                 <div>
                   <h2 className="text-2xl font-black text-gray-800">{selectedEvent.name}</h2>
-                  {(import.meta as any).env.VITE_EDUCATION_V2 === 'true' && <DeliveryLinks type="event" id={selectedEvent.id}/>}
+                  {educationV2 && <DeliveryLinks type="event" id={selectedEvent.id}/>}
                   <p className="text-sm text-gray-500">{selectedEvent.client} • {selectedEvent.location} • {getEventVenueLabel(getEventVenue(selectedEvent))}</p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2 sm:items-center">

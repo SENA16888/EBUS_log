@@ -3,17 +3,21 @@ import {effectiveActor} from './firebase-identity.mjs';
 import {fail} from './domain.mjs';
 import {nativeSources,nativeReference} from './native.mjs';
 
-const maxRows = 600;
+export const maxRows = 600;
+export const maxRecordBytes = 950000;
 const key = id => createHash('sha256').update(id).digest('hex');
 const records = (db,kind) => db.collection('educationV2').doc(kind).collection('records');
 
 // The existing domain commands are synchronous. Each pass discovers a required
 // read in the same Firestore transaction. Only the successful pass is flushed.
-export async function runFirestore(db, principal, work, readOnly = false) {
+export async function runFirestore(db, principal, work, readOnly = false, metrics = null) {
   return db.runTransaction(async transaction => {
+    if(metrics)metrics.attempts=(metrics.attempts || 0)+1;
+    const measure=count=>{if(metrics){metrics.readRequests=(metrics.readRequests || 0)+1;metrics.documentReads=(metrics.documentReads || 0)+count;}};
     let actor=principal;
     if(principal) {
       const account = await transaction.get(db.collection('userAccounts').doc(principal.id));
+      measure(1);
       actor=effectiveActor(principal,account.data());
     }
     const loaded = new Map(), points = new Map();
@@ -57,11 +61,13 @@ export async function runFirestore(db, principal, work, readOnly = false) {
           if(source && (typeof id!=='string' || id.includes('/'))){points.set(cacheKey,null);continue;}
           const ref=source?db.collection(source[0]).doc(id):records(db,kind).doc(key(id));
           const [doc]=source?await transaction.getAll(ref,{fieldMask:source.slice(1)}):[await transaction.get(ref)];
+          measure(1);
           points.set(cacheKey,!doc.exists?null:source?nativeReference(kind,id,doc.data(),doc.readTime.toDate().toISOString()):JSON.parse(doc.get('json')));
           continue;
         }
         const query = source ? db.collection(source[0]).select(...source.slice(1)) : records(db,kind);
         const snapshot = await transaction.get(query.limit(maxRows+1));
+        measure(Math.max(1,snapshot.size));
         if(snapshot.size>maxRows)fail('Danh mục vượt giới hạn staging. Cần truy vấn có chỉ mục.',503);
         const values = snapshot.docs.map(doc => source
           ? nativeReference(kind,doc.id,doc.data(),snapshot.readTime.toDate().toISOString())
@@ -73,6 +79,7 @@ export async function runFirestore(db, principal, work, readOnly = false) {
           for(let start=0;start<ids.length;start+=100){
             const batch=ids.slice(start,start+100);
             const docs=await transaction.getAll(...batch.map(id=>records(db,revKind).doc(key(id))));
+            measure(docs.length);
             docs.forEach((doc,i)=>points.set(JSON.stringify([revKind,batch[i]]),doc.exists?JSON.parse(doc.get('json')):null));
           }
         }
@@ -80,7 +87,7 @@ export async function runFirestore(db, principal, work, readOnly = false) {
       }
       for(const [kind,changes] of writes)for(const [id,row] of changes) {
         const json = JSON.stringify(row);
-        if(Buffer.byteLength(json)>950000)fail('Hồ sơ quá lớn để lưu trên Firestore');
+        if(Buffer.byteLength(json)>maxRecordBytes)fail('Hồ sơ quá lớn để lưu trên Firestore');
         transaction.set(records(db,kind).doc(key(id)),{json});
       }
       for(const entry of audit)transaction.create(db.collection('educationV2Audit').doc(),entry);

@@ -14,6 +14,7 @@ import { Elearning } from './components/Elearning';
 import { AdminLogPage } from './components/AdminLogPage';
 import { EinsteinHouseOS } from './components/EinsteinHouseOS';
 import { EducationContentManager } from './components/EducationContentManager';
+import { educationVisible } from './components/education/client';
 import { EducationLibrary } from './components/education/Library';
 import { normalizeRDState } from './services/researchDevelopmentService';
 import { InteractiveDeviceManager } from './components/InteractiveDeviceManager';
@@ -480,6 +481,7 @@ const App: React.FC = () => {
   const canViewEvents = can('EVENTS_VIEW');
   const canViewElearning = can('ELEARNING_VIEW');
   const canViewEducation = can('EDUCATION_VIEW');
+  const educationV2 = canViewEducation && educationVisible(currentUserId);
   const canViewInteractiveDevices = can('INTERACTIVE_DEVICES_VIEW');
   const canViewEmployeeDirectory = can('EMPLOYEES_VIEW');
   const canViewEmployees = canViewEmployeeDirectory || Boolean(currentEmployeeId);
@@ -2815,7 +2817,7 @@ const App: React.FC = () => {
       {activeTab === 'dashboard' && canViewDashboard && <Dashboard appState={appState} />}
       {activeTab === 'reports' && canViewReports && <ReportManager appState={appState} />}
       {activeTab === 'courses' && canViewCourses && (
-        <MakerCourseManager
+        <MakerCourseManager educationV2={educationV2}
           students={appState.makerStudents || []}
           academicYears={appState.makerAcademicYears || []}
           classes={appState.makerClasses || []}
@@ -2909,7 +2911,7 @@ const App: React.FC = () => {
         />
       )}
       {activeTab === 'education' && canViewEducation && (
-        (import.meta as any).env.VITE_EDUCATION_V2 === 'true' ? <EducationLibrary
+        educationV2 ? <EducationLibrary
           accountId={currentUser?.id}
           inventory={canViewInventory ? appState.inventory : []}
           packages={canViewPackages ? appState.packages : []}
@@ -2967,7 +2969,7 @@ const App: React.FC = () => {
         <AdminLogPage logs={appState.logs} accounts={appState.userAccounts || []} activeSessions={activeSessions} />
       )}
       {activeTab === 'events' && canViewEvents && (
-        <EventManager
+        <EventManager educationV2={educationV2}
           events={appState.events}
           inventory={appState.inventory}
           packages={appState.packages}

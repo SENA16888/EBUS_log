@@ -6,10 +6,14 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'edu-browser-'));
-const legacy=process.argv.includes('--legacy');
-const evidence=process.argv.includes('--evidence');
+const legacyFlag=process.argv.includes('--legacy');
+const nonmember=process.argv.includes('--nonmember');
+const legacy=legacyFlag || nonmember;
+const p4=process.argv.includes('--p4');
+const evidence=p4 || process.argv.includes('--evidence');
+let stagingPreview;
 const port=legacy?14318:14317;
-const pilot=spawn(process.execPath,['server/education/main.mjs','--pilot',...(legacy?['--legacy']:[])],{env:{...process.env,EDU_DB:'',EDU_PORT:String(port)},stdio:'pipe',windowsHide:true});
+const pilot=spawn(process.execPath,['server/education/main.mjs','--pilot',...(legacyFlag?['--legacy']:[]),...(p4?['--cohort-member']:nonmember?['--cohort-other']:[])],{env:{...process.env,EDU_DB:'',EDU_PORT:String(port)},stdio:'pipe',windowsHide:true});
 const url='http://127.0.0.1:'+port;
 const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
 const until=async(fn)=>{for(let i=0;i<300;i++){const r=await fn();if(r)return r;await sleep(100);}throw Error('Timeout: '+fn.toString());};
@@ -32,7 +36,7 @@ try{
    await run("document.fonts.ready.then(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))))");
    assert(await run('document.documentElement.scrollWidth<=window.innerWidth+1'),'horizontal overflow '+name);
    const {data}=await call('Page.captureScreenshot',{format:'png'},sessionId);
-   const folder='docs/evidence/education-p3';mkdirSync(folder,{recursive:true});
+   const folder=p4?'docs/evidence/education-p4':'docs/evidence/education-p3';mkdirSync(folder,{recursive:true});
    writeFileSync(join(folder,name+'.png'),Buffer.from(data,'base64'));
  };
  if(!legacy){
@@ -120,7 +124,7 @@ try{
    await until(async()=> (await body()).includes('Xem như nhân viên')); await click('Xem như nhân viên');
    await until(async()=> (await body()).includes('Học bằng cách'));
    assert((await body()).includes('Đá bóng'));
-   console.log('AC-22 PASS legacy flag renders original App library');
+   console.log(nonmember?'P4 PASS account outside enabled cohort sees V1 in the App':'AC-22 PASS legacy flag renders original App library');
  } else {
  await until(async()=> (await body()).includes('Thư viện nội dung giáo dục'));
  await click('Kho hàng');await until(async()=> (await body()).toLocaleLowerCase().includes('hệ thống kho thiết bị'));
@@ -132,5 +136,17 @@ try{
  await click('Nội dung GD');await until(async()=> (await body()).includes('Đèn giấy'));
  console.log('AC-15 PASS actual App navigation education → inventory → Elearning → education, fixture-only persistence');
  }
-} finally{if(browser){const done=once(browser,'exit');browser.kill();await Promise.race([done,sleep(2000)]);}pilot.kill();try{rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}catch{}}
+ if(p4){
+   const {preview}=await import('vite');
+   stagingPreview=await preview({configFile:false,build:{outDir:'.edu-p4.local/staging'},preview:{host:'127.0.0.1',port:14321,strictPort:true}});
+   for(const [name,width,height] of [['desktop',1440,900],['tablet',834,1112],['mobile',390,844]]){
+     await viewport(width,height,name==='mobile');
+     await call('Page.navigate',{url:'http://127.0.0.1:14321/'},sessionId);
+     await until(async()=> (await body()).includes('Đăng nhập bằng Google'));
+     assert(!(await body()).includes('Tìm nội dung'));
+     await capture('07-staging-login-'+name);
+   }
+   console.log('P4 PASS compiled staging sign-in gate on desktop, tablet and mobile; Google OAuth requires live UAT');
+ }
+} finally{if(stagingPreview)await new Promise(ok=>stagingPreview.httpServer.close(ok));if(browser){const done=once(browser,'exit');browser.kill();await Promise.race([done,sleep(2000)]);}pilot.kill();try{rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});}catch{}}
 

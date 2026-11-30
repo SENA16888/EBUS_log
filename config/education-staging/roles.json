@@ -1,0 +1,6 @@
+{
+  "admin": {"role":"ADMIN","permissions":[],"rights":["view","edit","test","review","feedback","cost"],"sources":["inventory","package","device","track","rdProject","course","event","quotation"]},
+  "editor": {"role":"STAFF","permissions":["EDUCATION_VIEW","EDUCATION_EDIT","INVENTORY_VIEW","PACKAGES_VIEW","INTERACTIVE_DEVICES_VIEW","ELEARNING_VIEW","RND_VIEW","COURSES_VIEW","EVENTS_VIEW"],"rights":["view","edit"],"sources":["inventory","package","device","track","rdProject","course","event"]},
+  "reviewer": {"role":"STAFF","permissions":["EDUCATION_VIEW","EDUCATION_EDIT","RND_VIEW","EVENTS_VIEW","INVENTORY_VIEW","PACKAGES_VIEW"],"rights":["view","test","review"],"sources":["rdProject","event","inventory","package"]},
+  "coordinator": {"role":"STAFF","permissions":["EDUCATION_VIEW","EVENTS_VIEW","COURSES_VIEW"],"rights":["view","feedback"],"sources":["event","course"]}
+}

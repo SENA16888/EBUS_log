@@ -1,3 +1,8 @@
+import {inEducationCohort} from '../../services/education/cohort.mjs';
+export const pilotTarget=(import.meta as any).env.VITE_EDUCATION_TARGET;
+export function educationVisible(accountId:string){
+  return (import.meta as any).env.VITE_EDUCATION_V2==='true' && (!pilotTarget || inEducationCohort(accountId,(import.meta as any).env.VITE_EDUCATION_COHORT));
+}
 export async function api(path: string, command?: unknown) {
   const headers: Record<string,string> = {};
   if(stagingLogin){
@@ -5,7 +10,7 @@ export async function api(path: string, command?: unknown) {
     const token=await educationToken();
     if(token)headers.Authorization='Bearer '+token;
     const account=localStorage.getItem('ebus_current_user');
-    if(account)headers['X-EBUS-Account']=account;
+    if(account && pilotTarget!=='staging')headers['X-EBUS-Account']=account;
   }
   const response = await fetch('/api/education/'+path, command === undefined ? {cache:'no-store',headers} : {
     method:'POST', headers:{...headers,'Content-Type':'application/json'}, body:JSON.stringify(command)
