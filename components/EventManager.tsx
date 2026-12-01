@@ -2127,7 +2127,7 @@ export const EventManager: React.FC<EventManagerProps> = ({
       alert("Vui lòng nhập đầy đủ thông tin nhân sự!");
       return;
     }
-    const sessionList = selectedSessions.slice(0, 2);
+    const sessionList = [...selectedSessions];
     if (!selectedShiftDate || sessionList.length === 0) {
       alert('Vui lòng chọn ngày và tối thiểu 1 ca trước khi phân công.');
       return;
@@ -2496,7 +2496,6 @@ export const EventManager: React.FC<EventManagerProps> = ({
         if (staffUnit === 'HOUR') setStaffQty(next.length > 0 ? getStaffWorkHours(next) : 4);
         return next;
       }
-      if (prev.length >= 2) return prev;
       const next = [...prev, session];
       if (staffUnit === 'HOUR') setStaffQty(getStaffWorkHours(next));
       return next;
@@ -4395,7 +4394,7 @@ export const EventManager: React.FC<EventManagerProps> = ({
                       {/* Shift picker follows the event's deployment schedule. */}
                       {selectedEvent && (
                         <div className="mt-3">
-                          <p className="text-xs font-black text-gray-400 uppercase mb-2">Chọn ngày & ca (tối đa 2 ca)</p>
+                          <p className="text-xs font-black text-gray-400 uppercase mb-2">Chọn ngày & ca</p>
                           <div className="flex gap-2 overflow-auto pb-2">
                             {(() => {
                               return getEventSchedule(selectedEvent).map(scheduleItem => {
