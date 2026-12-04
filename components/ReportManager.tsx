@@ -29,218 +29,18 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
-import { AppState, Event, EventExpense, EventStatus, InventoryItem, PayrollAdjustment, Quotation, SaleOrder } from '../types';
-import { calcLineTotal } from '../services/pricing';
+import { AppState, EventStatus } from '../types';
+import { buildReport, VenueFilter, EXPENSE_LABELS, STATUS_LABELS, formatNumber, formatCurrency, currentMonth, getEventStudentCount } from '../services/reportService';
 
 interface ReportManagerProps {
   appState: AppState;
 }
-
-type ConsumableAggregate = {
-  itemId: string;
-  name: string;
-  category: string;
-  unit: string;
-  quantity: number;
-  events: Set<string>;
-  eventName: string;
-};
-
-type EquipmentUsageAggregate = {
-  itemId: string;
-  name: string;
-  category: string;
-  quantity: number;
-  events: Set<string>;
-  totalUsage: number;
-  maxUsage?: number;
-  totalQuantity: number;
-};
-
-type MoneyRow = {
-  label: string;
-  value: number;
-  note?: string;
-};
-
-type ServiceRevenueRow = {
-  eventId: string;
-  eventName: string;
-  eventDate: string;
-  quotationId: string;
-  source: string;
-  amount: number;
-};
-
-type VenueFilter = 'ALL' | 'EH' | 'EBUS';
 
 const VENUE_FILTERS: { value: VenueFilter; label: string; icon: React.ReactNode }[] = [
   { value: 'ALL', label: 'Tất cả', icon: <CalendarDays size={15} /> },
   { value: 'EH', label: 'EH', icon: <Building2 size={15} /> },
   { value: 'EBUS', label: 'EBUS', icon: <BusFront size={15} /> }
 ];
-
-const EXPENSE_LABELS: Record<EventExpense['category'], string> = {
-  TRANSPORT_GOODS: 'Vận chuyển hàng',
-  TRANSPORT_STAFF: 'Di chuyển nhân sự',
-  FUEL: 'Tiền dầu',
-  DRIVER_FEE: 'Tiền tài xế',
-  ACCOMMODATION: 'Lưu trú',
-  PRINTING: 'In ấn',
-  CONSUMABLES: 'Vật tư tiêu hao',
-  CATERING: 'Ăn uống',
-  MISC: 'Khác'
-};
-
-const STATUS_LABELS: Record<EventStatus, string> = {
-  [EventStatus.UPCOMING]: 'Sắp tới',
-  [EventStatus.ONGOING]: 'Đang chạy',
-  [EventStatus.COMPLETED]: 'Hoàn thành',
-  [EventStatus.CANCELLED]: 'Đã hủy'
-};
-
-const STATUS_COLORS: Record<EventStatus, string> = {
-  [EventStatus.UPCOMING]: '#2563eb',
-  [EventStatus.ONGOING]: '#16a34a',
-  [EventStatus.COMPLETED]: '#0f766e',
-  [EventStatus.CANCELLED]: '#94a3b8'
-};
-
-const formatNumber = (value: number) => value.toLocaleString('vi-VN');
-const formatCurrency = (value: number) => `${Math.round(value || 0).toLocaleString('vi-VN')} đ`;
-const currentMonth = () => new Date().toISOString().slice(0, 7);
-const monthToIndex = (month: string) => {
-  const [year, monthNumber] = month.split('-').map(Number);
-  return year * 12 + monthNumber - 1;
-};
-
-const normalizeMonthRange = (startMonth: string, endMonth: string) => {
-  const fallback = currentMonth();
-  const start = startMonth || fallback;
-  const end = endMonth || start;
-  return monthToIndex(start) <= monthToIndex(end)
-    ? { startMonth: start, endMonth: end }
-    : { startMonth: end, endMonth: start };
-};
-
-const formatMonthLabel = (month: string) => {
-  const [year, monthNumber] = month.split('-').map(Number);
-  if (!year || !monthNumber) return month;
-  return `Tháng ${monthNumber}/${year}`;
-};
-
-const formatRangeLabel = (startMonth: string, endMonth: string) =>
-  startMonth === endMonth
-    ? formatMonthLabel(startMonth)
-    : `${formatMonthLabel(startMonth)} - ${formatMonthLabel(endMonth)}`;
-
-const safeDate = (value?: string) => {
-  if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-};
-
-const isDateInRange = (value: string | undefined, startMonth: string, endMonth: string) => {
-  if (!value) return false;
-  const monthValue = value.slice(0, 7);
-  return monthToIndex(monthValue) >= monthToIndex(startMonth) && monthToIndex(monthValue) <= monthToIndex(endMonth);
-};
-
-const isEventInRange = (event: Event, startMonth: string, endMonth: string) => {
-  if ((event.schedule || []).some(item => isDateInRange(item.date, startMonth, endMonth))) return true;
-  const [startYear, startMonthNumber] = startMonth.split('-').map(Number);
-  const [endYear, endMonthNumber] = endMonth.split('-').map(Number);
-  const periodStart = new Date(startYear, startMonthNumber - 1, 1).getTime();
-  const periodEnd = new Date(endYear, endMonthNumber, 0, 23, 59, 59, 999).getTime();
-  const start = safeDate(event.startDate)?.getTime();
-  const end = safeDate(event.endDate || event.startDate)?.getTime();
-  if (!start && !end) return false;
-  const rangeStart = start ?? end ?? 0;
-  const rangeEnd = end ?? start ?? 0;
-  return rangeStart <= periodEnd && rangeEnd >= periodStart;
-};
-
-const getLocalDateKey = (date = new Date()) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-const getEventDateKeys = (event: Event) => {
-  const scheduleDates = (event.schedule || [])
-    .map(item => item.date)
-    .filter((date): date is string => Boolean(date))
-    .sort();
-  if (scheduleDates.length > 0) return scheduleDates;
-  return [event.startDate, event.endDate]
-    .filter((date): date is string => Boolean(date))
-    .sort();
-};
-
-const getEffectiveEventStatus = (event: Event, todayKey = getLocalDateKey()): EventStatus => {
-  if (event.status === EventStatus.CANCELLED) return EventStatus.CANCELLED;
-  const dates = getEventDateKeys(event);
-  const firstDate = dates[0];
-  const lastDate = dates[dates.length - 1];
-  if (!firstDate && !lastDate) return event.status;
-  if (lastDate && lastDate < todayKey) return EventStatus.COMPLETED;
-  if (firstDate && firstDate <= todayKey && (!lastDate || lastDate >= todayKey)) return EventStatus.ONGOING;
-  return EventStatus.UPCOMING;
-};
-
-const getEventVenue = (event: Pick<Event, 'organizationVenue'>) => event.organizationVenue || 'EH';
-
-const getEventStudentCount = (event: Event) => {
-  const value = event.studentCount
-    ?? event.houseOperation?.studentCount
-    ?? event.eventProfile?.attendanceMax
-    ?? event.eventProfile?.attendanceMin;
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
-};
-
-const getVenueLabel = (venue: VenueFilter) => {
-  if (venue === 'EH') return 'Einstein House (EH)';
-  if (venue === 'EBUS') return 'EBUS';
-  return 'Tất cả EH + EBUS';
-};
-
-const allocatePenaltyBySmallerSource = (ehAmount: number, ebusAmount: number, penaltyAmount: number) => {
-  let remaining = Math.max(0, Number(penaltyAmount) || 0);
-  const penalties: Record<'EH' | 'EBUS', number> = { EH: 0, EBUS: 0 };
-  const sources = [
-    { venue: 'EH' as const, amount: Math.max(0, Number(ehAmount) || 0) },
-    { venue: 'EBUS' as const, amount: Math.max(0, Number(ebusAmount) || 0) }
-  ]
-    .filter(source => source.amount > 0)
-    .sort((a, b) => a.amount - b.amount);
-
-  sources.forEach(source => {
-    if (remaining <= 0) return;
-    const deduction = Math.min(source.amount, remaining);
-    penalties[source.venue] += deduction;
-    remaining -= deduction;
-  });
-
-  return {
-    ehPenalty: penalties.EH,
-    ebusPenalty: penalties.EBUS,
-    unappliedPenalty: remaining
-  };
-};
-
-const getOrderRevenue = (order: SaleOrder) => {
-  const subtotal = (order.items || []).reduce((acc, item) => {
-    const quantity = item.soldQuantity ?? item.quantity ?? 0;
-    return acc + calcLineTotal(item.price || 0, quantity, item.discount || 0, item.discountPercent || 0);
-  }, 0);
-  return Math.max(0, subtotal - (order.orderDiscount || 0));
-};
-
-const getQuotationRevenue = (quotation?: AppState['quotations'][number] | null) => {
-  if (!quotation) return 0;
-  return Math.max(0, Number(quotation.totalAmount) || Number(quotation.contract?.contractAmount) || 0);
-};
 
 const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
@@ -269,434 +69,7 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
   const [venueFilter, setVenueFilter] = useState<VenueFilter>('ALL');
 
   const report = useMemo(() => {
-    const period = normalizeMonthRange(startMonth, endMonth);
-    const periodLabel = formatRangeLabel(period.startMonth, period.endMonth);
-    const venueLabel = getVenueLabel(venueFilter);
-    const inventoryMap = new Map<string, InventoryItem>(appState.inventory.map(item => [item.id, item]));
-    const quotationMap = new Map<string, Quotation>(appState.quotations.map(quotation => [quotation.id, quotation]));
-    const allLinkedQuotationIds = new Set(appState.events.map(event => event.quotationId).filter((id): id is string => Boolean(id)));
-    const allMonthlyEvents = appState.events
-      .filter(event => isEventInRange(event, period.startMonth, period.endMonth))
-      .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
-    const monthlyEvents = allMonthlyEvents
-      .filter(event => venueFilter === 'ALL' || getEventVenue(event) === venueFilter)
-      .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
-    const studentTotal = monthlyEvents.reduce((sum, event) => sum + getEventStudentCount(event), 0);
-    const monthlyEventIds = new Set(monthlyEvents.map(event => event.id));
-    const monthlyEventSaleOrderIds = new Set(monthlyEvents.flatMap(event => event.saleOrderIds || []));
-    const todayKey = getLocalDateKey();
-    const eventStatusById = new Map(monthlyEvents.map(event => [event.id, getEffectiveEventStatus(event, todayKey)]));
-    const saleOrderById = new Map((appState.saleOrders || []).map(order => [order.id, order]));
-
-    const periodSaleOrders = (appState.saleOrders || []).filter(order => isDateInRange(order.date, period.startMonth, period.endMonth));
-    const saleOrders = periodSaleOrders.filter(order => {
-      if (venueFilter === 'ALL') return true;
-      if ((order.eventId ? monthlyEventIds.has(order.eventId) : false) || monthlyEventSaleOrderIds.has(order.id)) return true;
-      if (!order.relatedOrderId) return false;
-      const sourceOrder = saleOrderById.get(order.relatedOrderId);
-      return Boolean(sourceOrder && ((sourceOrder.eventId ? monthlyEventIds.has(sourceOrder.eventId) : false) || monthlyEventSaleOrderIds.has(sourceOrder.id)));
-    });
-    const sales = saleOrders.filter(order => (order.type || 'SALE') !== 'RETURN');
-    const returns = saleOrders.filter(order => (order.type || '') === 'RETURN');
-    const finalizedSales = sales.filter(order => order.status === 'FINALIZED');
-    const saleRevenue = finalizedSales.reduce((sum, order) => sum + getOrderRevenue(order), 0);
-    const returnedUnits = returns.reduce((sum, order) =>
-      sum + (order.items || []).reduce((itemSum, item) => itemSum + (item.quantity || 0), 0), 0);
-    const netSaleRevenue = saleRevenue;
-
-    const countedServiceQuotationIds = new Set<string>();
-    const serviceRevenueRows = monthlyEvents.flatMap((event): ServiceRevenueRow[] => {
-      if (!event.quotationId || countedServiceQuotationIds.has(event.quotationId)) return [];
-      const quotation = quotationMap.get(event.quotationId);
-      if (!quotation) return [];
-      countedServiceQuotationIds.add(event.quotationId);
-      return [{
-        eventId: event.id,
-        eventName: event.name,
-        eventDate: event.startDate || event.endDate || quotation.date,
-        quotationId: quotation.id,
-        source: quotation.source === 'CONTRACT' ? 'Hợp đồng' : 'Báo giá',
-        amount: getQuotationRevenue(quotation)
-      }];
-    });
-    const serviceRevenue = serviceRevenueRows.reduce((sum, row) => sum + row.amount, 0);
-    const serviceRevenueByEvent = new Map(serviceRevenueRows.map(row => [row.eventId, row.amount]));
-    const acceptedQuotations = appState.quotations.filter(q =>
-      venueFilter === 'ALL'
-      && !allLinkedQuotationIds.has(q.id)
-      && q.status === 'ACCEPTED'
-      && isDateInRange(q.date, period.startMonth, period.endMonth)
-      && !countedServiceQuotationIds.has(q.id)
-    );
-    const acceptedQuotationRevenue = acceptedQuotations.reduce((sum, q) => sum + getQuotationRevenue(q), 0);
-    const quotedRevenue = serviceRevenue + acceptedQuotationRevenue;
-    const recognizedRevenue = netSaleRevenue + quotedRevenue;
-
-    const expenseRows = monthlyEvents.flatMap(event =>
-      (event.expenses || []).map(expense => ({
-        ...expense,
-        eventId: event.id,
-        eventName: event.name,
-        eventDate: event.startDate
-      }))
-    );
-    const expenseTotal = expenseRows.reduce((sum, expense) => sum + (expense.amount || 0), 0);
-    const expenseChart = Object.entries(EXPENSE_LABELS).map(([key, label]) => ({
-      name: label,
-      value: expenseRows
-        .filter(expense => expense.category === key)
-        .reduce((sum, expense) => sum + (expense.amount || 0), 0)
-    })).filter(item => item.value > 0);
-
-    const buildStaffEntries = (sourceEvents: Event[]) => sourceEvents.flatMap(event =>
-      (event.staff || []).map(staff => {
-        const date = staff.shiftDate || event.startDate || event.endDate || '';
-        if (staff.shiftDate && !isDateInRange(staff.shiftDate, period.startMonth, period.endMonth)) return null;
-        const employee = appState.employees.find(emp => emp.id === staff.employeeId);
-        const salary = Number.isFinite(staff.salary)
-          ? Number(staff.salary)
-          : (staff.unit === 'FIXED' ? staff.rate : (staff.rate || 0) * (staff.quantity || 0));
-        return {
-          employeeId: staff.employeeId,
-          employeeName: employee?.name || staff.employeeId,
-          role: employee?.role || '',
-          eventName: event.name,
-          date,
-          month: date.slice(0, 7),
-          venue: getEventVenue(event),
-          task: staff.task,
-          salary: Number.isFinite(salary) ? salary : 0
-        };
-      }).filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
-    );
-
-    const staffEntries = buildStaffEntries(monthlyEvents);
-    const allPayrollStaffEntries = buildStaffEntries(allMonthlyEvents);
-    const payrollBaseByEmployeeMonth = allPayrollStaffEntries.reduce((map, entry) => {
-      if (!entry.month) return map;
-      const key = `${entry.employeeId}::${entry.month}`;
-      const current = map.get(key) || { employeeId: entry.employeeId, month: entry.month, eh: 0, ebus: 0 };
-      if (entry.venue === 'EBUS') current.ebus += entry.salary;
-      else current.eh += entry.salary;
-      map.set(key, current);
-      return map;
-    }, new Map<string, { employeeId: string; month: string; eh: number; ebus: number }>());
-    const payrollAdjustmentMap = new Map<string, PayrollAdjustment>((appState.payrollAdjustments || [])
-      .map(adjustment => [`${adjustment.employeeId}::${adjustment.month}`, adjustment]));
-    const payrollAllocationByEmployeeMonth = Array.from(payrollBaseByEmployeeMonth.values()).reduce((map, base) => {
-      const key = `${base.employeeId}::${base.month}`;
-      const adjustment = payrollAdjustmentMap.get(key);
-      const penaltyAmount = Number(adjustment?.penaltyAmount) || 0;
-      const penaltyAllocation = allocatePenaltyBySmallerSource(base.eh, base.ebus, penaltyAmount);
-      map.set(key, {
-        bonusAmount: Number(adjustment?.bonusAmount) || 0,
-        penaltyAmount,
-        ...penaltyAllocation
-      });
-      return map;
-    }, new Map<string, { bonusAmount: number; penaltyAmount: number; ehPenalty: number; ebusPenalty: number; unappliedPenalty: number }>());
-
-    const staffRowMap = staffEntries.reduce((map, entry) => {
-      const current = map.get(entry.employeeId) || {
-        employeeId: entry.employeeId,
-        employeeName: entry.employeeName,
-        role: entry.role,
-        shifts: 0,
-        salary: 0,
-        grossSalary: 0,
-        bonusAmount: 0,
-        penaltyAmount: 0,
-        unappliedPenalty: 0,
-        events: new Set<string>()
-      };
-      current.shifts += 1;
-      current.salary += entry.salary;
-      current.grossSalary += entry.salary;
-      current.events.add(entry.eventName);
-      map.set(entry.employeeId, current);
-      return map;
-    }, new Map<string, { employeeId: string; employeeName: string; role: string; shifts: number; salary: number; grossSalary: number; bonusAmount: number; penaltyAmount: number; unappliedPenalty: number; events: Set<string> }>());
-    const visiblePayrollSlices = staffEntries.reduce((map, entry) => {
-      const key = `${entry.employeeId}::${entry.month}::${entry.venue}`;
-      const current = map.get(key) || { employeeId: entry.employeeId, month: entry.month, venue: entry.venue, salary: 0 };
-      current.salary += entry.salary;
-      map.set(key, current);
-      return map;
-    }, new Map<string, { employeeId: string; month: string; venue: 'EH' | 'EBUS'; salary: number }>());
-    visiblePayrollSlices.forEach(slice => {
-      const row = staffRowMap.get(slice.employeeId);
-      const allocation = payrollAllocationByEmployeeMonth.get(`${slice.employeeId}::${slice.month}`);
-      if (!row || !allocation) return;
-      const sourcePenalty = slice.venue === 'EBUS' ? allocation.ebusPenalty : allocation.ehPenalty;
-      const appliedPenalty = Math.min(slice.salary, sourcePenalty);
-      row.salary -= appliedPenalty;
-      row.penaltyAmount += appliedPenalty;
-      if (venueFilter === 'ALL') {
-        row.unappliedPenalty += allocation.unappliedPenalty;
-      }
-    });
-    const visibleEmployeeMonths = Array.from(staffEntries.reduce((map, entry) => {
-      if (entry.month) map.set(`${entry.employeeId}::${entry.month}`, { employeeId: entry.employeeId, month: entry.month });
-      return map;
-    }, new Map<string, { employeeId: string; month: string }>()).values());
-    if (venueFilter === 'ALL') {
-      visibleEmployeeMonths.forEach(({ employeeId, month }) => {
-        const row = staffRowMap.get(employeeId);
-        const allocation = payrollAllocationByEmployeeMonth.get(`${employeeId}::${month}`);
-        if (!row || !allocation?.bonusAmount) return;
-        row.salary += allocation.bonusAmount;
-        row.bonusAmount += allocation.bonusAmount;
-      });
-    }
-    const staffRows = Array.from(staffRowMap.values())
-      .map(row => ({ ...row, events: Array.from(row.events) }))
-      .sort((a, b) => b.salary - a.salary);
-    const staffCost = staffRows.reduce((sum, row) => sum + row.salary, 0);
-    const staffAdjustmentSummary = staffRows.reduce((sum, row) => ({
-      bonus: sum.bonus + row.bonusAmount,
-      penalty: sum.penalty + row.penaltyAmount,
-      unappliedPenalty: sum.unappliedPenalty + row.unappliedPenalty
-    }), { bonus: 0, penalty: 0, unappliedPenalty: 0 });
-
-    const advances = monthlyEvents.flatMap(event =>
-      (event.advanceRequests || []).map(advance => ({
-        ...advance,
-        eventName: event.name,
-        paid: !!event.advancePaidConfirmed
-      }))
-    );
-    const confirmedAdvance = monthlyEvents.reduce((sum, event) =>
-      sum + (event.advancePaidConfirmed ? (event.advancePaidAmount || 0) : 0), 0);
-
-    const consumableRows = monthlyEvents.flatMap(event =>
-      (event.items || []).map(allocation => {
-        const item = inventoryMap.get(allocation.itemId);
-        if (!item || item.lifecycle !== 'CONSUMABLE') return null;
-        const preparedQuantity = event.checklist?.preparation?.[allocation.itemId]?.quantity;
-        const legacyCarried = event.checklist?.outbound?.[allocation.itemId] || allocation.quantity || 0;
-        const carriedQuantity = Math.max(0, preparedQuantity ?? legacyCarried);
-        if (carriedQuantity <= 0) return null;
-        return {
-          itemId: item.id,
-          name: item.name,
-          category: item.category,
-          unit: item.consumableUnit || 'cái',
-          eventName: event.name,
-          quantity: carriedQuantity
-        };
-      }).filter((row): row is NonNullable<typeof row> => Boolean(row))
-    );
-    const carriedAggregateMap = consumableRows.reduce((map, row) => {
-      const current = map.get(row.itemId) || { ...row, quantity: 0, events: new Set<string>() };
-      current.quantity += row.quantity;
-      current.events.add(row.eventName);
-      map.set(row.itemId, current);
-      return map;
-    }, new Map<string, ConsumableAggregate>());
-    const consumableCarriedSummary = Array.from(carriedAggregateMap.values() as IterableIterator<ConsumableAggregate>)
-      .map(row => ({ ...row, events: Array.from(row.events) }))
-      .sort((a, b) => b.quantity - a.quantity);
-
-    const actualConsumptionRows = [
-      ...monthlyEvents.flatMap(event => (event.checklist?.incidents || [])
-        .filter(incident => incident.type === 'CONSUMED')
-        .map(incident => {
-          const item = inventoryMap.get(incident.itemId);
-          if (!item || item.lifecycle !== 'CONSUMABLE') return null;
-          return {
-            itemId: item.id,
-            name: item.name,
-            category: item.category,
-            unit: item.consumableUnit || 'cái',
-            eventName: event.name,
-            quantity: incident.quantity || 0
-          };
-        })
-        .filter((row): row is NonNullable<typeof row> => Boolean(row))),
-      ...((venueFilter === 'EH' ? [] : appState.inventoryAudits || [])
-        .filter(audit => !!audit.reconciledAt && isDateInRange(audit.reconciledAt || audit.createdAt, period.startMonth, period.endMonth))
-        .flatMap(audit => (audit.items || [])
-          .filter(row => row.varianceReason === 'CONSUMED' && (row.variance || 0) < 0)
-          .map(row => {
-            const item = inventoryMap.get(row.itemId);
-            if (!item || item.lifecycle !== 'CONSUMABLE') return null;
-            return {
-              itemId: item.id,
-              name: item.name,
-              category: item.category,
-              unit: item.consumableUnit || 'cái',
-              eventName: audit.code,
-              quantity: Math.abs(row.variance || 0)
-            };
-          })
-          .filter((row): row is NonNullable<typeof row> => Boolean(row)))
-      )
-    ];
-    const actualAggregateMap = actualConsumptionRows.reduce((map, row) => {
-      const current = map.get(row.itemId) || { ...row, quantity: 0, events: new Set<string>() };
-      current.quantity += row.quantity;
-      current.events.add(row.eventName);
-      map.set(row.itemId, current);
-      return map;
-    }, new Map<string, ConsumableAggregate>());
-    const actualConsumableSummary = Array.from(actualAggregateMap.values() as IterableIterator<ConsumableAggregate>)
-      .map(row => ({
-        ...row,
-        events: Array.from(row.events),
-        carriedQuantity: consumableCarriedSummary.find(carried => carried.itemId === row.itemId)?.quantity || 0
-      }))
-      .sort((a, b) => b.quantity - a.quantity);
-    const consumableSummary = [
-      ...actualConsumableSummary,
-      ...consumableCarriedSummary
-        .filter(carried => !actualConsumableSummary.some(actual => actual.itemId === carried.itemId))
-        .map(carried => ({ ...carried, quantity: 0, carriedQuantity: carried.quantity }))
-    ].sort((a, b) => b.quantity - a.quantity || b.carriedQuantity - a.carriedQuantity);
-
-    const equipmentUsageMap = monthlyEvents.flatMap(event =>
-      (event.items || []).map(allocation => {
-        const item = inventoryMap.get(allocation.itemId);
-        if (!item || item.lifecycle === 'CONSUMABLE') return null;
-        const prepared = event.checklist?.preparation?.[allocation.itemId];
-        const legacyQuantity = event.checklist?.outbound?.[allocation.itemId] || 0;
-        const quantity = prepared
-          ? (prepared.status === 'MISSING' && prepared.quantity === 0 ? 0 : prepared.quantity)
-          : legacyQuantity;
-        if (quantity <= 0) return null;
-        return { item, eventName: event.name, quantity };
-      }).filter((row): row is NonNullable<typeof row> => Boolean(row))
-    ).reduce((map, row) => {
-      const current = map.get(row.item.id) || {
-        itemId: row.item.id,
-        name: row.item.name,
-        category: row.item.category,
-        quantity: 0,
-        events: new Set<string>(),
-        totalUsage: row.item.usageCount || 0,
-        maxUsage: row.item.maxUsage,
-        totalQuantity: row.item.totalQuantity || 0
-      };
-      current.quantity += row.quantity;
-      current.events.add(row.eventName);
-      map.set(row.item.id, current);
-      return map;
-    }, new Map<string, EquipmentUsageAggregate>());
-    const equipmentUsageSummary = Array.from(equipmentUsageMap.values() as IterableIterator<EquipmentUsageAggregate>)
-      .map(row => ({ ...row, events: Array.from(row.events) }))
-      .sort((a, b) => b.quantity - a.quantity);
-
-    const damageByItem = new Map<string, { itemId: string; name: string; category: string; damaged: number; lost: number; sources: Set<string> }>();
-    const addDamage = (itemId: string, damaged: number, lost: number, source: string) => {
-      if (!itemId || (damaged <= 0 && lost <= 0)) return;
-      const item = inventoryMap.get(itemId);
-      const current = damageByItem.get(itemId) || {
-        itemId,
-        name: item?.name || itemId,
-        category: item?.category || '',
-        damaged: 0,
-        lost: 0,
-        sources: new Set<string>()
-      };
-      current.damaged += damaged;
-      current.lost += lost;
-      current.sources.add(source);
-      damageByItem.set(itemId, current);
-    };
-
-    monthlyEvents.forEach(event => {
-      Object.entries(event.checklist?.damaged || {}).forEach(([itemId, qty]) => addDamage(itemId, Number(qty) || 0, 0, event.name));
-      Object.entries(event.checklist?.lost || {}).forEach(([itemId, qty]) => addDamage(itemId, 0, Number(qty) || 0, event.name));
-    });
-    (appState.transactions || [])
-      .filter(tx => isDateInRange(tx.date, period.startMonth, period.endMonth))
-      .filter(tx => venueFilter === 'ALL' || (tx.eventId ? monthlyEventIds.has(tx.eventId) : false))
-      .forEach(tx => {
-        if (tx.type === 'REPORT_BROKEN') addDamage(tx.itemId, tx.quantity || 0, 0, tx.note || 'Giao dịch kho');
-        if (tx.type === 'REPORT_LOST') addDamage(tx.itemId, 0, tx.quantity || 0, tx.note || 'Giao dịch kho');
-      });
-    const damageRows = Array.from(damageByItem.values())
-      .map(row => ({ ...row, sources: Array.from(row.sources) }))
-      .sort((a, b) => (b.damaged + b.lost) - (a.damaged + a.lost));
-
-    const receipts = (venueFilter === 'ALL' ? (appState.inventoryReceipts || []) : [])
-      .filter(receipt => isDateInRange(receipt.createdAt, period.startMonth, period.endMonth))
-      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-    const receiptUnits = receipts.reduce((sum, receipt) =>
-      sum + (receipt.items || []).reduce((itemSum, item) => itemSum + (item.quantity || 0), 0), 0);
-    const vatInvoiceRows = expenseRows.filter(expense => !!expense.vatInvoiceLink);
-    const missingInvoiceExpenses = expenseRows.filter(expense => !expense.vatInvoiceLink);
-
-    const eventStatusRows = Object.values(EventStatus).map(status => ({
-      name: STATUS_LABELS[status],
-      value: monthlyEvents.filter(event => eventStatusById.get(event.id) === status).length,
-      color: STATUS_COLORS[status]
-    }));
-
-    const monthlyInventorySnapshot = appState.inventory.reduce((acc, item) => ({
-      broken: acc.broken + (item.brokenQuantity || 0),
-      lost: acc.lost + (item.lostQuantity || 0),
-      consumables: acc.consumables + (item.lifecycle === 'CONSUMABLE' ? (item.availableQuantity || 0) : 0)
-    }), { broken: 0, lost: 0, consumables: 0 });
-    const staffCostNote = [
-      `${staffEntries.length} lượt phân công`,
-      staffAdjustmentSummary.bonus > 0 ? `thưởng ${formatCurrency(staffAdjustmentSummary.bonus)}` : '',
-      staffAdjustmentSummary.penalty > 0 ? `đã trừ phạt ${formatCurrency(staffAdjustmentSummary.penalty)}` : '',
-      staffAdjustmentSummary.unappliedPenalty > 0 ? `chưa trừ hết ${formatCurrency(staffAdjustmentSummary.unappliedPenalty)}` : ''
-    ].filter(Boolean).join(', ');
-
-    const financialRows: MoneyRow[] = [
-      { label: 'Doanh thu đơn bán đã chốt', value: saleRevenue, note: `${finalizedSales.length}/${sales.length} đơn đã chốt` },
-      { label: 'Hàng bán trả về kho', value: 0, note: `${returns.length} phiếu trả • ${returnedUnits} sản phẩm` },
-      { label: 'Doanh thu dịch vụ theo sự kiện', value: serviceRevenue, note: `${serviceRevenueRows.length} sự kiện đã gắn báo giá/hợp đồng` },
-      { label: 'Báo giá đã chấp nhận chưa gắn sự kiện', value: acceptedQuotationRevenue, note: `${acceptedQuotations.length} báo giá` },
-      { label: 'Chi phí sự kiện', value: -expenseTotal, note: `${expenseRows.length} khoản chi` },
-      { label: 'Chi phí nhân sự', value: -staffCost, note: staffCostNote },
-      { label: 'Tạm ứng đã xác nhận', value: -confirmedAdvance, note: `${advances.length} đề nghị tạm ứng` }
-    ];
-
-    return {
-      period,
-      periodLabel,
-      venueFilter,
-      venueLabel,
-      eventStatusById,
-      monthlyEvents,
-      studentTotal,
-      sales,
-      finalizedSales,
-      returns,
-      saleRevenue,
-      returnedUnits,
-      netSaleRevenue,
-      serviceRevenueRows,
-      serviceRevenue,
-      serviceRevenueByEvent,
-      acceptedQuotations,
-      acceptedQuotationRevenue,
-      quotedRevenue,
-      recognizedRevenue,
-      expenseRows,
-      expenseTotal,
-      expenseChart,
-      staffEntries,
-      staffRows,
-      staffCost,
-      staffAdjustmentSummary,
-      confirmedAdvance,
-      advances,
-      consumableRows,
-      consumableCarriedSummary,
-      consumableSummary,
-      equipmentUsageSummary,
-      damageRows,
-      receipts,
-      receiptUnits,
-      vatInvoiceRows,
-      missingInvoiceExpenses,
-      eventStatusRows,
-      monthlyInventorySnapshot,
-      financialRows
-    };
+    return buildReport(appState, startMonth, endMonth, venueFilter);
   }, [appState, startMonth, endMonth, venueFilter]);
 
   const totalDamaged = report.damageRows.reduce((sum, row) => sum + row.damaged, 0);
@@ -719,8 +92,8 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
       ['Tổng quan'],
       ['Chỉ số', 'Giá trị', 'Ghi chú'],
       ['Số sự kiện', report.monthlyEvents.length, ''],
-      ['Số lượng học sinh tiếp đón', report.studentTotal, 'Lấy từ số học sinh sự kiện/vận hành hoặc quy mô dự kiến trong hồ sơ'],
-      ['Doanh thu ghi nhận', report.recognizedRevenue, 'Đơn bán đã chốt + dịch vụ từ sự kiện đã gắn báo giá/hợp đồng + báo giá đã chấp nhận chưa gắn sự kiện'],
+      ['Số lượng học sinh tiếp đón', report.studentTotal, 'Ưu tiên số vận hành, sau đó số sự kiện; quy mô hồ sơ là dự kiến'],
+      ['Doanh thu ghi nhận', report.recognizedRevenue, 'Đơn bán đã chốt + dịch vụ + thu khác/bán ngoài + báo giá đã chấp nhận chưa gắn sự kiện'],
       ['Chi phí sự kiện', report.expenseTotal, ''],
       ['Chi phí nhân sự', report.staffCost, ''],
       ['Lãi/lỗ vận hành tạm tính', netAfterOperatingCost, 'Chưa bao gồm giá vốn nếu chưa nhập trong hệ thống'],
@@ -736,8 +109,20 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
       ['Sự kiện', 'Ngày', 'Báo giá/Hợp đồng', 'Nguồn', 'Số tiền'],
       ...report.serviceRevenueRows.map(row => [row.eventName, row.eventDate, row.quotationId, row.source, row.amount]),
       [],
+      ['Doanh thu khác / bán ngoài tại sự kiện'],
+      ['Sự kiện', 'Nội dung thu', 'Số tiền'],
+      ...report.otherRevenueRows.map(row => [row.eventName, row.description, row.amount]),
+      [],
+      ['Đơn bán đã chốt trong kỳ'],
+      ['Mã đơn', 'Ngày', 'Khách hàng', 'Doanh thu'],
+      ...report.saleRevenueRows.map(row => [row.id, row.date, row.customerName, row.amount]),
+      [],
+      ['Báo giá đã chấp nhận chưa gắn sự kiện'],
+      ['Mã', 'Ngày', 'Số tiền'],
+      ...report.acceptedQuotationRows.map(row => [row.id, row.date, row.amount]),
+      [],
       ['Sự kiện trong giai đoạn'],
-      ['Tên sự kiện', 'Khách hàng', 'Địa điểm', 'Ngày bắt đầu', 'Ngày kết thúc', 'Trạng thái', 'Học sinh tiếp đón', 'Doanh thu dịch vụ', 'Chi phí', 'Nhân sự'],
+      ['Tên sự kiện', 'Khách hàng', 'Địa điểm', 'Ngày bắt đầu', 'Ngày kết thúc', 'Trạng thái', 'Học sinh tiếp đón', 'Doanh thu dịch vụ', 'Bán hàng trong kỳ', 'Thu khác', 'Tổng thu', 'Chi vận hành', 'Nhân sự trước thưởng/phạt', 'Số phân công'],
       ...report.monthlyEvents.map(event => [
         event.name,
         event.client,
@@ -747,7 +132,11 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
         STATUS_LABELS[report.eventStatusById.get(event.id) || event.status],
         getEventStudentCount(event),
         report.serviceRevenueByEvent.get(event.id) || 0,
+        report.saleRevenueByEvent.get(event.id) || 0,
+        report.otherRevenueByEvent.get(event.id) || 0,
+        report.eventRevenueById.get(event.id) || 0,
         (event.expenses || []).reduce((sum, expense) => sum + (expense.amount || 0), 0),
+        report.staffCostByEvent.get(event.id) || 0,
         event.staff?.length || 0
       ]),
       [],
@@ -812,7 +201,11 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
         <td>${escapeHtml(STATUS_LABELS[report.eventStatusById.get(event.id) || event.status])}</td>
         <td style="text-align:right;">${escapeHtml(formatNumber(getEventStudentCount(event)))}</td>
         <td style="text-align:right;">${escapeHtml(formatCurrency(report.serviceRevenueByEvent.get(event.id) || 0))}</td>
+        <td style="text-align:right;">${escapeHtml(formatCurrency(report.saleRevenueByEvent.get(event.id) || 0))}</td>
+        <td style="text-align:right;">${escapeHtml(formatCurrency(report.otherRevenueByEvent.get(event.id) || 0))}</td>
+        <td style="text-align:right;">${escapeHtml(formatCurrency(report.eventRevenueById.get(event.id) || 0))}</td>
         <td style="text-align:right;">${escapeHtml(formatCurrency((event.expenses || []).reduce((sum, expense) => sum + (expense.amount || 0), 0)))}</td>
+        <td style="text-align:right;">${escapeHtml(formatCurrency(report.staffCostByEvent.get(event.id) || 0))}</td>
       </tr>
     `).join('');
     const staffRows = report.staffRows.map(row => `
@@ -835,6 +228,7 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
       </tr>
     `).join('');
 
+    const detailTable = (headers: string[], rows: unknown[][]) => `<table><thead><tr>${headers.map(cell => `<th>${escapeHtml(cell)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">Không có dữ liệu.</td></tr>`}</tbody></table>`;
     printWindow.document.write(`
       <html>
         <head>
@@ -852,6 +246,10 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
             table { width: 100%; border-collapse: collapse; font-size: 12px; }
             th, td { border: 1px solid #e2e8f0; padding: 7px; text-align: left; vertical-align: top; }
             th { background: #f8fafc; }
+            @page { size: A4 landscape; margin: 12mm; }
+            thead { display: table-header-group; }
+            tr { break-inside: avoid; }
+            td { overflow-wrap: anywhere; }
           </style>
         </head>
         <body>
@@ -867,7 +265,18 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
           <h2>Tài chính</h2>
           <table><thead><tr><th>Hạng mục</th><th>Giá trị</th><th>Ghi chú</th></tr></thead><tbody>${moneyRows}</tbody></table>
           <h2>Sự kiện</h2>
-          <table><thead><tr><th>Tên</th><th>Khách hàng</th><th>Thời gian</th><th>Trạng thái</th><th>Học sinh</th><th>Doanh thu dịch vụ</th><th>Chi phí</th></tr></thead><tbody>${eventRows || '<tr><td colspan="7">Không có dữ liệu.</td></tr>'}</tbody></table>
+          <table><thead><tr><th>Tên</th><th>Khách hàng</th><th>Thời gian</th><th>Trạng thái</th><th>Học sinh</th><th>Dịch vụ</th><th>Bán hàng trong kỳ</th><th>Thu khác</th><th>Tổng thu</th><th>Chi vận hành</th><th>Nhân sự trước thưởng/phạt</th></tr></thead><tbody>${eventRows || '<tr><td colspan="11">Không có dữ liệu.</td></tr>'}</tbody></table>
+          <p class="meta">Thu khác và chi phí sự kiện tính theo lịch sự kiện; đơn bán theo ngày đơn. Học sinh ưu tiên số vận hành, sau đó số sự kiện, cuối cùng quy mô dự kiến trong hồ sơ. Tổng nhân sự có thưởng/phạt theo kỳ. Tạm ứng theo dõi riêng, không trừ hai lần. Lãi/lỗ chưa bao gồm giá vốn chưa nhập.</p>
+          <h2>Doanh thu dịch vụ</h2>
+          ${detailTable(['Sự kiện', 'Ngày', 'Báo giá/Hợp đồng', 'Số tiền'], report.serviceRevenueRows.map(row => [row.eventName, row.eventDate, row.quotationId, formatCurrency(row.amount)]))}
+          <h2>Báo giá đã chấp nhận chưa gắn sự kiện</h2>
+          ${detailTable(['Mã', 'Ngày', 'Số tiền'], report.acceptedQuotationRows.map(row => [row.id, row.date, formatCurrency(row.amount)]))}
+          <h2>Đơn bán đã chốt trong kỳ</h2>
+          ${detailTable(['Mã đơn', 'Ngày', 'Khách hàng', 'Số tiền'], report.saleRevenueRows.map(row => [row.id, row.date, row.customerName, formatCurrency(row.amount)]))}
+          <h2>Doanh thu khác / bán ngoài tại sự kiện</h2>
+          ${detailTable(['Sự kiện', 'Nội dung thu', 'Số tiền'], report.otherRevenueRows.map(row => [row.eventName, row.description, formatCurrency(row.amount)]))}
+          <h2>Chi tiết chi phí vận hành</h2>
+          ${detailTable(['Sự kiện', 'Nhóm chi', 'Nội dung', 'Số tiền', 'Hóa đơn'], report.expenseRows.map(row => [row.eventName, EXPENSE_LABELS[row.category], row.description, formatCurrency(row.amount), row.vatInvoiceLink || 'Chưa có']))}
           <h2>Nhân sự</h2>
           <table><thead><tr><th>Nhân sự</th><th>Vai trò</th><th>Số lượt</th><th>Lương gốc</th><th>Thưởng</th><th>Phạt đã trừ</th><th>Lương thực tính</th></tr></thead><tbody>${staffRows || '<tr><td colspan="7">Không có dữ liệu.</td></tr>'}</tbody></table>
           <h2>Hư hỏng/mất mát</h2>
@@ -1007,7 +416,7 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
         <StatCard
           title="Doanh thu ghi nhận"
           value={formatCurrency(report.recognizedRevenue)}
-          sub={`${formatCurrency(report.netSaleRevenue)} bán hàng, ${formatCurrency(report.serviceRevenue)} dịch vụ, ${formatCurrency(report.acceptedQuotationRevenue)} báo giá lẻ`}
+          sub={`${formatCurrency(report.netSaleRevenue)} bán hàng, ${formatCurrency(report.serviceRevenue)} dịch vụ, ${formatCurrency(report.otherRevenue)} thu khác, ${formatCurrency(report.acceptedQuotationRevenue)} báo giá lẻ`}
           icon={<TrendingUp size={18} />}
           tone="bg-emerald-50 text-emerald-700"
         />
@@ -1228,8 +637,8 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
                   <th className="py-2 px-3">Thời gian</th>
                   <th className="py-2 px-3">Trạng thái</th>
                   <th className="py-2 px-3 text-right">Học sinh</th>
-                  <th className="py-2 px-3 text-right">Doanh thu dịch vụ</th>
-                  <th className="py-2 pl-3 text-right">Chi phí</th>
+                  <th className="py-2 px-3 text-right">Tổng doanh thu</th>
+                  <th className="py-2 pl-3 text-right">Chi phí + nhân sự trước thưởng/phạt</th>
                 </tr>
               </thead>
               <tbody>
@@ -1247,8 +656,8 @@ export const ReportManager: React.FC<ReportManagerProps> = ({ appState }) => {
                       <span className="px-2 py-1 rounded-full bg-slate-100 text-xs font-bold text-slate-700">{STATUS_LABELS[report.eventStatusById.get(event.id) || event.status]}</span>
                     </td>
                     <td className="py-2 px-3 text-right font-bold text-teal-700">{formatNumber(getEventStudentCount(event))}</td>
-                    <td className="py-2 px-3 text-right font-bold text-emerald-700">{formatCurrency(report.serviceRevenueByEvent.get(event.id) || 0)}</td>
-                    <td className="py-2 pl-3 text-right font-bold">{formatCurrency((event.expenses || []).reduce((sum, expense) => sum + (expense.amount || 0), 0))}</td>
+                    <td className="py-2 px-3 text-right font-bold text-emerald-700">{formatCurrency(report.eventRevenueById.get(event.id) || 0)}<div className="text-xs font-normal text-slate-500">Dịch vụ: {formatCurrency(report.serviceRevenueByEvent.get(event.id) || 0)}; bán hàng: {formatCurrency(report.saleRevenueByEvent.get(event.id) || 0)}; thu khác: {formatCurrency(report.otherRevenueByEvent.get(event.id) || 0)}</div></td>
+                    <td className="py-2 pl-3 text-right font-bold">{formatCurrency((event.expenses || []).reduce((sum, expense) => sum + (expense.amount || 0), 0) + (report.staffCostByEvent.get(event.id) || 0))}</td>
                   </tr>
                 ))}
               </tbody>

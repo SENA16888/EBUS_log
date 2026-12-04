@@ -1,3 +1,4 @@
+import { getEventStudentCount } from '../services/eventAttendance';
 import { getTypographyHead, printWhenFontsReady } from '../services/typography';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -231,13 +232,7 @@ const getEventVenueTone = (venue?: EventVenueType) => {
     };
 };
 
-const getEventStudentCount = (event: Event) => {
-  const count = event.studentCount
-    ?? event.houseOperation?.studentCount
-    ?? event.eventProfile?.attendanceMax
-    ?? event.eventProfile?.attendanceMin;
-  return typeof count === 'number' && Number.isFinite(count) && count > 0 ? count : undefined;
-};
+
 
 const AUTO_ADVANCE_SOURCE: EventAdvanceRequest['source'] = 'AUTO_PROFILE';
 const AUTO_ADVANCE_PREFIX = 'profile-auto';
@@ -3081,7 +3076,7 @@ export const EventManager: React.FC<EventManagerProps> = ({
               <p className="mt-1 truncate text-[11px] font-bold uppercase text-slate-400">{dateLabel.meta}</p>
               <h4 className="mt-2 line-clamp-2 text-sm font-black leading-snug text-slate-800">{event.name}</h4>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {studentCount && (
+                {studentCount > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
                     <Users size={10}/> {studentCount.toLocaleString('vi-VN')} HS
                   </span>
@@ -3103,7 +3098,7 @@ export const EventManager: React.FC<EventManagerProps> = ({
               <h4 className="mt-3 line-clamp-2 min-h-[44px] text-base font-black leading-snug text-slate-800">{event.name}</h4>
               <p className="mt-2 line-clamp-1 text-xs font-semibold text-slate-500">{event.client || event.location || dateLabel.full}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {studentCount && (
+                {studentCount > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
                     <Users size={10}/> {studentCount.toLocaleString('vi-VN')} HS
                   </span>
