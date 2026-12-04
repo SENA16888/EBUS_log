@@ -1,0 +1,184 @@
+2026-11-29 | Node v24.11.1 | EBUS-LOG | local fixture | code checkpoint 357d033
+
+npm run test:education
+✔ trusted identity maps verified subject to server-side directory and expiry (79.2317ms)
+✔ derived variants pin approved core and independent core requires reason (11.3375ms)
+✔ archive and restore retain original approved snapshot and make editable draft (4.7672ms)
+✔ migration reimport flags changed source and rolls back new batch (2.1413ms)
+✔ staff view omits private asset and costs, estimate preserves unknown prices (5.0875ms)
+✔ private assets rejected, draft release refused, legitimate usage counted once (26.1545ms)
+✔ migration CLI defaults to dry-run, local apply is idempotent and input links survive (586.0143ms)
+✔ AC-01 migrate counts, ordered steps, raw album and project references (11.4075ms)
+✔ AC-02 idempotent migration, duration and flags (5.5ms)
+✔ AC-03 core rename and two variants keep codes and references (6.8419ms)
+✔ AC-04 same variant in multiple collections and detach (2.0345ms)
+✔ AC-05 Vietnamese accents, unknown duration, combined filter and clear (3.2282ms)
+✔ AC-06 durable draft reopen and missing fields (53.6696ms)
+✔ AC-07 server gates reject missing safety and independent validations (3.3249ms)
+✔ AC-08 staff sees approved revision while draft changes (2.7026ms)
+✔ AC-09 updated core flags pinned variant (4.1246ms)
+✔ AC-10 server refuses staff mutation and hides drafts and private resources (2.0869ms)
+✔ AC-11 stale edits and failed transaction leave previous data intact (1.5903ms)
+✔ AC-12 BOM bases, reusable units and package overlap (0.7033ms)
+✔ AC-13 archive blocks selection while pinned history survives (2.5289ms)
+✔ AC-22 dry run and UI rollback leave source and V2 records intact (3.5873ms)
+✔ AC-16 three pinned slots, briefing, transitions and cleanup (18.2868ms)
+✔ AC-17 immutable delivery snapshot, scoped feedback and overrides (7.4729ms)
+✔ AC-18 overlapping resource and timing conflicts, inventory unchanged (5.809ms)
+✔ AC-19 suspended dependency blocks new deliveries; previous snapshot readable (7.547ms)
+✔ AC-20 public by scope, independent approval, whitelisted copy, revoke, no secret fields (12.8035ms)
+✔ AC-21 agent suggestions are sourced, audited and never applied to approved (3.7427ms)
+✔ Sale prices require a matching approved policy and finance authority (2.5133ms)
+✔ HTTP enforces identity, mutation rights, stale revisions, backend error format (87.3829ms)
+✔ ordinary staff can read the catalog but every private route checks authentication and every write checks permissions (85.821ms)
+✔ staging entry is opt-in and excludes the production environment (0.3282ms)
+✔ Firebase verifier requests revocation checks, binds only approved nonanonymous staff (1.3586ms)
+✔ EBUS permissions narrow the binding and source visibility on each request (0.41ms)
+✔ approved reference snapshot refresh preserves old IDs, removes obsolete choices and filters private columns (349.7005ms)
+✔ consistent read-only paginated export, exact round trip, restore into a fresh DB and report differences (602.9958ms)
+✔ export stops on permission denial, unsupported numeric types or mismatched IDs (1.3204ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2531.5652
+
+npm run test:rnd
+✔ create persists stable ID/version and all four collections load from server (8.8558ms)
+✔ two loaded sessions cannot silently overwrite the same goal (4.2463ms)
+✔ an edit of a deleted record rejects without recreating it (1.7805ms)
+✔ a new ID collision rejects even if the remote record has no version (1.0028ms)
+✔ network failure rejects and leaves persisted content and caller draft unchanged (2.3546ms)
+✔ server reload rejects the entire result if any R&D collection is inaccessible (1.3598ms)
+✔ global initial load and autosave can explicitly exclude all R&D records (2.7717ms)
+✔ invalid versions and document IDs fail before a transaction writes (0.8292ms)
+✔ legacy initialization excludes R&D reads and seeding even if a seed contains records (2.2311ms)
+✔ Firestore null optionals stay missing after load and save while zero stays zero (43.3963ms)
+✔ old snapshots normalize empty arrays and retain stable identity, timestamps and sync version (1.7511ms)
+✔ R&D permissions are deliberate, without widening manager defaults or legacy migrations (1.0957ms)
+✔ mutation handler refuses absent, inactive, view-only and non-granted accounts (4.0979ms)
+✔ local stale drafts, deleted records and creation-time rewrites are refused (1.385ms)
+✔ finishing all work does not promote a product; phase 1 blocks readiness advancement even for admin (1.4145ms)
+✔ handover needs an actual result and acceptance is distinct, attributed and permission-checked (1.4057ms)
+✔ waiting work cannot lose its named follow-up owner or next check date (1.3513ms)
+✔ Vietnam midnight, date-only end of day and seven-day deadlines are independent of host timezone (2.5813ms)
+✔ missing amount differs from zero and invalid negative or non-finite amounts are rejected (2.0054ms)
+✔ goals enforce period hierarchy and warn beyond three priorities without hiding saved goals (1.241ms)
+✔ archive and approved-budget changes require their explicit rights (0.4839ms)
+✔ missing internal references are readable without touching inventory and unsafe URLs cannot be persisted (2.2801ms)
+✔ report respects project and team filters and exports only the R&D allowlist (1.2424ms)
+✔ updates preserve original authorship and decisions need approval permission (0.3144ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 378.423
+
+Firestore emulator / fresh emulator restore
+Local emulator: 2 albums, 3 projects, 0 differences; concurrent saves 200/409; rollback preserved audit and records.
+✔ Firestore emulator: migration, retry, native projections, scoped refs, real transactions and event feedback (7620.3557ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8557.5641
+RESTORE PASS {"albums":2,"projects":3,"deliveries":1,"feedback":1,"audits":23}
+
+Chrome V2 --evidence and V1 --legacy | observed results
+AC-14 PASS desktop preview, mobile, fallback image, staff detail
+AC-05 PASS search without accents, URL and reset
+AC-06/11 PASS triage, autosave, 503, offline, draft retained, reconnect, retry, reload
+P3 PASS quick idea; core → reviewed variant → program → event snapshot → staff feedback → R&D
+P3 PASS modules: packages, quotations, STEM classes, events, interactive devices
+AC-15 PASS actual App navigation education → inventory → Elearning → education, fixture-only persistence
+AC-22 PASS legacy flag renders original App library
+
+Vercel function local default: HTTP 404
+Vite staff auth guard: production project rejected before bundling
+
+Vite build V1
+.edu-p3.local/build-v1/assets/index-BXJ7spT1.js      3,110.27 kB │ gzip: 811.03 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 19.49s
+
+Vite build V2 / employee staging flag
+.edu-p3.local/build-v2/assets/index-CVpuZEHw.js       3,110.08 kB │ gzip: 814.04 kB
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 19.99s
+
+TypeScript: before 66, after 66, identical diagnostics in identical order
+App.tsx(1568,22): error TS2345: Argument of type '{ scannedOut: number; scannedIn: number; missing: number; itemId: string; name?: string; orderQty: number; damaged: number; lost: number; } | { scannedOut: number; scannedIn: number; missing: number; ... 4 more ...; lost: number; }' is not assignable to parameter of type '{ itemId: string; name: any; orderQty: any; scannedOut: number; scannedIn: number; damaged: number; lost: number; missing: number; } & { itemId: string; name?: string; orderQty: number; scannedOut: number; scannedIn: number; damaged: number; lost: number; missing: number; }'.
+App.tsx(1582,22): error TS2345: Argument of type '{ scannedOut: number; scannedIn: number; missing: number; itemId: string; name?: string; orderQty: number; damaged: number; lost: number; } | { scannedOut: number; scannedIn: number; missing: number; ... 4 more ...; lost: number; }' is not assignable to parameter of type '{ itemId: string; name: any; orderQty: any; scannedOut: number; scannedIn: number; damaged: number; lost: number; missing: number; } & { itemId: string; name?: string; orderQty: number; scannedOut: number; scannedIn: number; damaged: number; lost: number; missing: number; }'.
+App.tsx(1598,54): error TS2339: Property 'manager' does not exist on type '{}'.
+App.tsx(1599,56): error TS2339: Property 'operator' does not exist on type '{}'.
+App.tsx(1600,48): error TS2339: Property 'note' does not exist on type '{}'.
+App.tsx(1615,52): error TS2339: Property 'note' does not exist on type '{}'.
+App.tsx(2726,53): error TS2339: Property 'returnedQuantity' does not exist on type 'unknown'.
+App.tsx(2731,27): error TS2339: Property 'done' does not exist on type 'unknown'.
+components/AccessManager.tsx(130,32): error TS2322: Type 'unknown[]' is not assignable to type 'AccessPermission[]'.
+components/Dashboard.tsx(176,61): error TS2339: Property 'event' does not exist on type 'unknown'.
+components/Dashboard.tsx(177,63): error TS2339: Property 'event' does not exist on type 'unknown'.
+components/EventManager.tsx(2107,46): error TS2339: Property 'returnedQuantity' does not exist on type 'unknown'.
+components/EventManager.tsx(2108,25): error TS2339: Property 'done' does not exist on type 'unknown'.
+components/OrderManager.tsx(304,79): error TS2339: Property 'paymentId' does not exist on type 'SaleOrderLine'.
+components/OrderManager.tsx(304,96): error TS2339: Property 'paymentEventName' does not exist on type 'SaleOrderLine'.
+components/OrderManager.tsx(304,126): error TS2339: Property 'paymentEventName' does not exist on type 'SaleOrderLine'.
+components/ReportManager.tsx(297,51): error TS2339: Property 'eventId' does not exist on type 'unknown'.
+components/ReportManager.tsx(297,93): error TS2339: Property 'eventId' does not exist on type 'unknown'.
+components/ReportManager.tsx(297,155): error TS2339: Property 'id' does not exist on type 'unknown'.
+components/SalesManager.tsx(94,71): error TS2365: Operator '>' cannot be applied to types 'unknown' and 'number'.
+components/SalesManager.tsx(153,62): error TS2365: Operator '+' cannot be applied to types 'unknown' and 'number'.
+components/SalesManager.tsx(153,87): error TS2339: Property 'price' does not exist on type 'unknown'.
+components/SalesManager.tsx(153,104): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(153,124): error TS2339: Property 'discount' does not exist on type 'unknown'.
+components/SalesManager.tsx(153,144): error TS2339: Property 'discountPercent' does not exist on type 'unknown'.
+components/SalesManager.tsx(263,56): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(263,78): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(263,106): error TS2339: Property 'exportedQuantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(263,130): error TS2339: Property 'alreadySoldQuantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(263,157): error TS2339: Property 'returnedQuantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(264,63): error TS2339: Property 'name' does not exist on type 'unknown'.
+components/SalesManager.tsx(266,56): error TS2339: Property 'price' does not exist on type 'unknown'.
+components/SalesManager.tsx(266,73): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(266,93): error TS2339: Property 'discount' does not exist on type 'unknown'.
+components/SalesManager.tsx(266,113): error TS2339: Property 'discountPercent' does not exist on type 'unknown'.
+components/SalesManager.tsx(268,22): error TS2339: Property 'itemId' does not exist on type 'unknown'.
+components/SalesManager.tsx(269,23): error TS2339: Property 'barcode' does not exist on type 'unknown'.
+components/SalesManager.tsx(270,20): error TS2339: Property 'name' does not exist on type 'unknown'.
+components/SalesManager.tsx(271,21): error TS2339: Property 'price' does not exist on type 'unknown'.
+components/SalesManager.tsx(272,24): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(273,28): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(274,24): error TS2339: Property 'discount' does not exist on type 'unknown'.
+components/SalesManager.tsx(275,31): error TS2339: Property 'discountPercent' does not exist on type 'unknown'.
+components/SalesManager.tsx(447,38): error TS2339: Property 'imageUrl' does not exist on type 'unknown'.
+components/SalesManager.tsx(448,56): error TS2339: Property 'exportedQuantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(448,80): error TS2339: Property 'alreadySoldQuantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(448,107): error TS2339: Property 'returnedQuantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(449,78): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(450,56): error TS2339: Property 'price' does not exist on type 'unknown'.
+components/SalesManager.tsx(450,73): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(450,93): error TS2339: Property 'discount' does not exist on type 'unknown'.
+components/SalesManager.tsx(450,113): error TS2339: Property 'discountPercent' does not exist on type 'unknown'.
+components/SalesManager.tsx(452,36): error TS2339: Property 'itemId' does not exist on type 'unknown'.
+components/SalesManager.tsx(455,63): error TS2339: Property 'name' does not exist on type 'unknown'.
+components/SalesManager.tsx(458,69): error TS2339: Property 'name' does not exist on type 'unknown'.
+components/SalesManager.tsx(459,92): error TS2339: Property 'barcode' does not exist on type 'unknown'.
+components/SalesManager.tsx(459,108): error TS2339: Property 'itemId' does not exist on type 'unknown'.
+components/SalesManager.tsx(460,69): error TS2339: Property 'price' does not exist on type 'unknown'.
+components/SalesManager.tsx(466,84): error TS2339: Property 'quantity' does not exist on type 'unknown'.
+components/SalesManager.tsx(466,132): error TS2339: Property 'itemId' does not exist on type 'unknown'.
+components/SalesManager.tsx(470,66): error TS2339: Property 'discount' does not exist on type 'unknown'.
+components/SalesManager.tsx(470,114): error TS2339: Property 'itemId' does not exist on type 'unknown'.
+components/SalesManager.tsx(475,78): error TS2339: Property 'discountPercent' does not exist on type 'unknown'.
+components/SalesManager.tsx(475,133): error TS2339: Property 'itemId' does not exist on type 'unknown'.
+components/SalesManager.tsx(476,87): error TS2339: Property 'itemId' does not exist on type 'unknown'.
+components/SalesManager.tsx(481,83): error TS2339: Property 'itemId' does not exist on type 'unknown'.

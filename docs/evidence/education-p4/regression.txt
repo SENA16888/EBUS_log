@@ -1,0 +1,36 @@
+Educational Content Phase 4 | 2026-11-30 | synthetic data only
+Source checkpoint: 76d5c16; Node v24.11.1
+p4-tests.local
+ℹ tests 39
+ℹ pass 39
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 2640.6366
+p4-rnd.local
+ℹ tests 24
+ℹ pass 24
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 368.0153
+Firestore and Authentication Emulators
+RULES PASS ordinary Firebase client read/write denied; server account still STAFF
+RESTORE {"source":"demo-education-p4","project":"demo-education-p4","records":8,"audit":1,"missing":9,"created":9}
+MIGRATION {"projects":3,"albums":2,"maxBytes":773,"missingBefore":3,"missingAfter":0,"secondCreated":0,"delta":0}
+WORKFLOW PASS independent review, package, event, coordinator feedback linked to R&D
+AUTH PASS nonmember and revoked token denied; outbound channels closed even for admin
+READS {"catalog":[{"attempts":1,"readRequests":9,"documentReads":16,"ms":158},{"attempts":1,"readRequests":9,"documentReads":16,"ms":133},{"attempts":1,"readRequests":9,"documentReads":16,"ms":142},{"attempts":1,"readRequests":9,"documentReads":16,"ms":103},{"attempts":1,"readRequests":9,"documentReads":16,"ms":93}],"at600":{"attempts":1,"readRequests":2,"documentReads":601,"ms":123}}
+LIMITS PASS 600 allowed, 601 rejected, >950000 JSON bytes rejected
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+ℹ duration_ms 13393.2877
+Vite v1 | ✓ built in 24.08s
+Vite staging | ✓ built in 6.86s
+Vite production | ✓ built in 16.61s
+tsc --noEmit: exit 2; baseline 66, current 66; multiset of [path, diagnostic code, message] identical, ignoring line and column.
+Chrome / --p4: AC-05, 06, 11, 14, 15; quick capture, editing, offline and retry, packaging, event feedback to R&D; App cohort member sees V2. Compiled staging Google login gate visible at 1440x900, 834x1112 and 390x844. External network blocked.
+Chrome / --nonmember: pilot-editor outside enabled cohort sees legacy V1 in App.
+Chrome / --legacy: AC-22 legacy flag renders original App library.
+Vercel metadata: authenticated; team plan Hobby; ebus-log; Node 24.x; Vite; production branch main; ssoProtection.deploymentType=all_except_custom_domains; OIDC enabled; six Firebase web variables have Preview and Production scope; values not recorded.
+Google Cloud metadata: projects.list exit 1 invalid_grant. No phase-4 cloud deployment or Firestore writes recorded.
+Test runs emitted the Vite large-chunk warning and Chrome fixture favicon 404.

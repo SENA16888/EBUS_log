@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import {LibraryBig,BookOpen,Search,ArrowLeft} from 'lucide-react';
-import {api,label,LibraryProps} from './client';
+import {api,label,LibraryProps,stagingLogin,signInStaff} from './client';
 import {Detail} from './Record';
 import {Programs} from './Programs';
 import {Resources} from './Resources';
@@ -24,7 +24,7 @@ export function EducationLibrary(props:LibraryProps){
  const kind=query.get('kind') || '';
  const create=async()=>{B(true);try{const r=await api('change',{op:'create',kind:newKind,data:{title}});open(newKind,r.id);N('');A('');}catch(e){E(e.message);}finally{B(false);}};
  return <section className="edu2"><header><LibraryBig/><strong>EDULAB</strong><span>Thư viện nội dung giáo dục</span>{rights.includes('edit')&&<button onClick={()=>P(!preview)}>{preview?'Quay lại quản trị':'Xem như nhân viên'}</button>}</header>
- {error&&<p role="alert">{error} <button onClick={()=>T(tick+1)}>Thử lại</button></p>}
+ {error&&<p role="alert">{error} {stagingLogin&&<button onClick={()=>signInStaff().then(()=>T(tick+1)).catch(e=>E(e.message))}>Xác minh tài khoản nhân viên</button>} <button onClick={()=>T(tick+1)}>Thử lại</button></p>}
  {loading&&!catalog&&<p>Đang tải thư viện…</p>}
  {catalog&&<main>{query.has('id')?<><button onClick={()=>{const p=new URLSearchParams(query);p.delete('id');p.delete('type');update(p);}}><ArrowLeft size={14}/> Thư viện</button><Detail key={query.get('id')+String(preview)} {...props} id={query.get('id')} kind={query.get('type')} rights={preview?['view']:rights} preview={preview} open={open} /></>:<>
  <h1>Thư viện nội dung giáo dục</h1><nav>{[['','Tất cả'],['core',label('core')],['variant',label('variant')],['collection',label('collection')],['program',label('program')]].map(([v,l])=><button aria-pressed={kind===v} key={v} onClick={()=>set('kind',v)}>{l}</button>)}</nav>
@@ -32,7 +32,7 @@ export function EducationLibrary(props:LibraryProps){
  <div className="edu2-tools"><label><Search size={15}/> Tìm nội dung<input placeholder="Tên, mã, câu hỏi, giáo cụ…" value={query.get('q')||''} onChange={e=>set('q',e.target.value)}/></label><label>Tối đa (phút)<input type="number" min="0" value={query.get('maxDuration')||''} onChange={e=>set('maxDuration',e.target.value)}/></label>
  <details><summary>Bộ lọc</summary>{Object.entries(catalog.facets).map(([key,options]:any)=><fieldset key={key}><legend>{label(key)}</legend>{options.map(value=><label key={value}><input type="checkbox" checked={query.getAll(key).includes(value)} onChange={e=>{const p=new URLSearchParams(query);p.delete('offset');if(e.target.checked)p.append(key,value);else p.delete(key,value);update(p);}}/>{label(value)}</label>)}</fieldset>)}</details>
  <label>Sắp xếp<select value={query.get('sort')||''} onChange={e=>set('sort',e.target.value)}><option value="">Mới nhất</option><option value="name">Theo tên</option></select></label><button aria-pressed={query.has('saved')} onClick={()=>set('saved',query.has('saved')?'':'1')}>Yêu thích</button><button onClick={()=>update(new URLSearchParams())}>Xóa bộ lọc</button><button onClick={()=>V(!table)}>{table?'Xem thẻ':'Xem danh sách'}</button></div>
- {rights.includes('edit')&&!preview&&<div className="edu2-actions"><button onClick={()=>set('queue',query.get('queue')?'':'1')} aria-pressed={query.has('queue')}>Hàng đợi R&D</button>{['core','variant','collection'].map(k=><button key={k} onClick={()=>N(k)}>+ {label(k)}</button>)}</div>}
+ {(rights.includes('edit') || rights.includes('review'))&&!preview&&<div className="edu2-actions"><button onClick={()=>set('queue',query.get('queue')?'':'1')} aria-pressed={query.has('queue')}>Hàng đợi R&D</button>{rights.includes('edit')&&['core','variant','collection'].map(k=><button key={k} onClick={()=>N(k)}>+ {label(k)}</button>)}</div>}
  {rights.includes('edit')&&!preview&&<Resources rights={rights}/>}
  {newKind&&!preview&&<form onSubmit={e=>{e.preventDefault();create();}}><label>Tên {label(newKind)}<input autoFocus required value={title} onChange={e=>A(e.target.value)}/></label><button disabled={busy}>Tạo</button><button type="button" onClick={()=>N('')}>Hủy</button></form>}
  <p>{catalog.total} kết quả</p><div className={table?'edu2-list':'edu2-grid'}>{catalog.items.map(r=><div key={r.kind+r.id}><button className="edu2-card" onClick={()=>open(r.kind,r.id)}>{!table&&<div className="edu2-cover"><BookOpen/>{r.data.imageUrl&&<img src={r.data.imageUrl} alt="" onError={e=>{e.currentTarget.hidden=true;}}/>}</div>}<small>{label(r.kind)} · {r.code}</small><strong>{r.data.title || r.data.question}</strong><span>{r.data.question || r.data.summary}</span><small>{[label(r.status),r.data.age,r.data.channel,r.data.duration && r.data.duration+' phút'].filter(Boolean).join(' · ')}</small></button><button aria-pressed={savedFavorites().includes(r.id)} onClick={()=>toggleFavorite(r.id)}>{savedFavorites().includes(r.id)?'Bỏ yêu thích':'Lưu yêu thích'}</button></div>)}</div>

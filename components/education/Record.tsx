@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {fields,estimate,safeUrl} from '../../services/education/model.mjs';
-import {api,label} from './client';
+import {api,label,downloadEducation} from './client';
 import {SharedInputs, RevisionHistory, CollectionMetadata} from './RevisionTools';
 import {Distribution} from './Distribution';
 const groups:any={steps:['title','text','imageUrl','linkUrl','linkLabel','minutes','actorRole','checkpoint','caution'],bom:['type','id','name','quantity','unit','basis','kind','url'],lessons:['trackId','lessonId'],assets:['title','type','url','rights','visibility','credit','consent']};
@@ -18,6 +18,7 @@ export function Detail(props:any){
  const [r,R]=useState<any>(null),[draft,D]=useState<any>(null),[err,E]=useState(''),[notice,N]=useState(''),[busy,B]=useState(false),[dirty,Y]=useState(false);
  const [reason,S]=useState(''),[area,A]=useState('science'),[conditions,C]=useState(''),[evidence,F]=useState(''),[result,U]=useState('PASS');
  const [copyTitle,setCopyTitle]=useState('');
+ const [refs,setRefs]=useState<Record<string,any[]>>({});
  const [choices,H]=useState<any[]>([]),[size,Z]=useState({children:20,groupSize:5,slots:1,parallel:4});
  const live=useRef(true),pending=useRef(false),base=useRef(0);
  const load=async()=>{const row=await api('detail?'+new URLSearchParams({kind,id,preview:preview?'1':'0'}));if(live.current){R(row);base.current=row.version;}return row;};
@@ -41,7 +42,7 @@ export function Detail(props:any){
  if(!r)return <p role={err?'alert':'status'}>{err||'Đang tải hồ sơ…'}</p>;
  const duplicate=async(newKind:string)=>{try{const fresh=await api('change',{op:'create',kind:newKind,sourceKind:kind,sourceId:id,reason,data:{title:copyTitle}});props.open(newKind,fresh.id);}catch(e){E(e.message);}};
  const d=r.data,editable=rights.includes('edit') && (r.editable || r.status==='LEGACY_UNVERIFIED' || kind==='collection');
- const openEditor=()=>{D({});N('');E('');if(kind==='variant')choose('core').catch(e=>E(e.message));};
+ const openEditor=()=>{api('resources').then(x=>setRefs({device:x.references.device,rdTask:x.references.rdProject})).catch(e=>E(e.message));D({});N('');E('');if(kind==='variant')choose('core').catch(e=>E(e.message));};
  const data={...d,...draft};
  let budget:any;try{budget=estimate(d.bom||[],size,props.packages||[]);}catch{}
  return <div><small>{label(kind)} · {r.code}</small><h1>{d.title||d.question}</h1><p>{label(r.status)} {r.stale&&'· Cần rà cập nhật lõi'}</p>
@@ -56,13 +57,13 @@ export function Detail(props:any){
  {!!r.related?.length&&<article><h3>Hoạt động và bộ sưu tập liên quan</h3>{r.related.map(x=><button key={x.kind+x.id} onClick={()=>props.open(x.kind,x.id)}>{x.title}</button>)}</article>}
  {!!r.usage?.length&&<article><h3>Đã sử dụng ở đâu</h3>{r.usage.map(x=><p key={x.id}>{x.name} · {x.reference} · {x.at}</p>)}</article>}
  {d.steps?.map((s,i)=><article key={s.id||i}><h3>{i+1}. {s.title}</h3><p>{s.text}</p>{safeUrl(s.imageUrl)&&<img className="step" src={s.imageUrl} onError={e=>e.currentTarget.hidden=true}/>}<p>{[s.actorRole,s.checkpoint,s.caution].filter(Boolean).join(' · ')}</p>{safeUrl(s.linkUrl)&&<a href={s.linkUrl} target="_blank" rel="noreferrer">{s.linkLabel||'Mở tài liệu'}</a>}</article>)}
- {d.lessons?.map((l,i)=><button key={i} onClick={()=>props.onOpenLesson?.(l)}>Mở bài học · {l.lessonId}</button>)}
+ {props.onOpenLesson && d.lessons?.map((l,i)=><button key={i} onClick={()=>props.onOpenLesson?.(l)}>Mở bài học · {l.lessonId}</button>)}
  {!!d.bom?.length&&<article><h2>Giáo cụ và dự toán</h2>{d.bom.map((b,i)=><p key={i}>{b.name||[...(props.inventory||[]),...(props.packages||[])].find(x=>x.id===b.id)?.name||b.id} × {b.quantity} {b.unit} {safeUrl(b.url)&&<a href={b.url}>Mở tài liệu</a>}</p>)}<div className="edu2-row">{Object.entries({children:'Sĩ số',groupSize:'Trẻ/nhóm',slots:'Số ca',parallel:'Nhóm đồng thời'}).map(([k,l])=><label key={k}>{l}<input type="number" min="1" value={size[k]} onChange={e=>Z({...size,[k]:Number(e.target.value)})}/></label>)}</div>{budget?.items.map(b=><p key={b.id}>{b.id} × {b.quantity}</p>)}<p>{budget?.warnings.join(' · ')||(!budget&&'Kiểm tra lại quy mô')}</p></article>}
  {rights.includes('cost') && d.bom?.length>0 && budget && <p>Giá vốn dự toán · {budget.totalCost ?? 'Chưa xác định'} {budget.unknownCost.join(', ')}</p>}
  <button onClick={()=>window.print()}>In hướng dẫn</button>
- <a download href={'/api/education/detail?'+new URLSearchParams({kind,id,preview:preview?'1':'0',download:'1'})}>Tải hồ sơ theo quyền</a>
+ <button onClick={()=>downloadEducation('detail?'+new URLSearchParams({kind,id,preview:preview?'1':'0'})).catch(e=>E(e.message))}>Tải hồ sơ theo quyền</button>
  {editable && !draft && !['ARCHIVED','SUSPENDED'].includes(r.status)&&<button onClick={openEditor}>Biên tập bản nháp</button>}
- {draft&&<form data-draft onSubmit={e=>{e.preventDefault();save();}}><fieldset disabled={busy}>{Object.entries(fields).map(([group,keys])=><details key={group} open={group==='Tổng quan'}><summary>{group}</summary><div className="edu2-form">{(keys as string[]).filter(k=>k!=='owner').map(k=><label key={k}>{label(k)}<textarea value={data[k]??''} onChange={e=>edit(k,e.target.value)}/></label>)}</div></details>)}
+ {draft&&<form data-draft onSubmit={e=>{e.preventDefault();save();}}><fieldset disabled={busy}>{Object.entries(fields).map(([group,keys])=><details key={group} open={group==='Tổng quan'}><summary>{group}</summary><div className="edu2-form">{(keys as string[]).filter(k=>k!=='owner').map(k=><label key={k}>{label(k)}{['device','rdTask'].includes(k)?<select value={data[k]||''} onChange={e=>edit(k,e.target.value)}><option value="">Chưa liên kết</option>{data[k]&&!refs[k]?.some(x=>x.id===data[k])&&<option value={data[k]}>{data[k]} · mã đã lưu</option>}{refs[k]?.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>:<textarea value={data[k]??''} onChange={e=>edit(k,e.target.value)}/>}</label>)}</div></details>)}
  {kind==='variant'&&<label>Bản lõi ghim<select value={data.coreRevision||''} onChange={e=>edit('coreRevision',e.target.value)}><option value="">Chọn bản đã duyệt</option>{data.coreRevision&&!choices.some(c=>c.approved===data.coreRevision)&&<option>{data.coreRevision}</option>}{choices.filter(c=>c.approved).map(c=><option key={c.id} value={c.approved}>{c.data.title} · {c.approved}</option>)}</select></label>}
  <SharedInputs data={data} onChange={edit}/>{Object.keys(groups).map(k=><Rows key={k} field={k} rows={data[k]||[]} change={v=>edit(k,v)} props={props}/>)}<button disabled={!dirty}>Lưu nháp</button><button type="button" onClick={()=>{if(!dirty||confirm('Bỏ thay đổi chưa lưu?')){D(null);Y(false);}}}>Đóng biên tập</button></fieldset></form>}
  {(!preview&&(editable||rights.includes('review')||rights.includes('test')))&&<details><summary>Kiểm chứng và lịch sử</summary><p>{r.missing?.length?'Còn thiếu · '+r.missing.map(label).join(', '):'Đã điền các trường cơ bản'}</p><p>{d.flags?.join(' · ')}</p>

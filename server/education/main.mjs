@@ -27,9 +27,10 @@ const api=handler(store,{authenticate:req=>{
 const port=Number(process.env.EDU_PORT || 4317);
 if(pilot){
   const {createServer:createVite}=await import('vite');
+  const cohort=process.argv.includes('--cohort-member')?'pilot-editor':process.argv.includes('--cohort-other')?'other-fixture':'';
   const vite=await createVite({configFile:false,envDir:false,root:process.cwd(),
     resolve:{alias:[{find:/^.*\/services\/firebaseService$/,replacement:resolve('tests/fixtures/education-offline-firebase.mjs')}]},
-    define:{'import.meta.env.VITE_EDUCATION_V2':JSON.stringify(process.argv.includes('--legacy')?'false':'true'),'process.env.API_KEY':'""','process.env.GEMINI_API_KEY':'""'},
+    define:{...(cohort?{'import.meta.env.VITE_EDUCATION_TARGET':'"production"','import.meta.env.VITE_EDUCATION_COHORT':JSON.stringify(cohort)}:{}),'import.meta.env.VITE_EDUCATION_V2':JSON.stringify(process.argv.includes('--legacy')?'false':'true'),'process.env.API_KEY':'""','process.env.GEMINI_API_KEY':'""'},
     server:{middlewareMode:true,hmr:false,fs:{strict:true}},appType:'custom'});
   const server=createServer((req,res)=>{
     if(!['localhost','127.0.0.1'].some(host=>req.headers.host===host+':'+port)){res.writeHead(403);return res.end();}

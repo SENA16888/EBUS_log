@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {body} from './api.mjs';
 import {checkVersion,can,eligible,requireRight,need,staffData} from './workflow.mjs';
-import {entity,fail} from './store.mjs';
+import {entity,fail} from './domain.mjs';
 import {estimate} from '../../services/education/model.mjs';
 import {distributionApi} from './distribution.mjs';
 
@@ -21,7 +21,8 @@ export function plan(store,data){
  let end=0;
  const children=number(data.children,'sĩ số',1);
  const prep=number(data.briefing??0,'briefing'),cleanup=number(data.cleanup??0,'thu dọn');
- const packages=store.all('package');
+ const packages=store.all('package').filter(p=>!p.inactive);
+ const stock=[];
  for(const [index,s] of data.slots.entries()){
    const rev=eligible(store,s.revision,'variant'),d=rev.data;
    const minutes=number(s.minutes??d.duration,'phút hoạt động',1);
@@ -48,11 +49,13 @@ export function plan(store,data){
  if(target!==total)warnings.push('Tổng lịch '+total+' phút khác thời lượng cấu hình '+target+' phút');
  for(const [id,uses] of loads){
    const item=store.get('inventory',id);
-   if(item?.quantity==null){warnings.push('Chưa có tồn xác nhận: '+id);continue;}
    const peak=Math.max(...uses.map(u=>uses.filter(v=>v.start<=u.start && v.finish>u.start).reduce((n,v)=>n+v.qty,0)));
-   if(peak>item.quantity)warnings.push('Thiếu nguồn lực đồng thời: '+id+' ('+peak+'/'+item.quantity+')');
+   const available=item && !item.inactive ? item.quantity ?? null : null;
+   stock.push({id,name:item?.name || id,planned:peak,snapshotQuantity:available,asOf:item?.asOf || null});
+   if(available===null){warnings.push('Chưa có tồn xác nhận: '+id);continue;}
+   if(peak>available)warnings.push('Thiếu nguồn lực đồng thời: '+id+' ('+peak+'/'+item.quantity+')');
  }
- return {title,children,briefing:prep,cleanup,total,targetMinutes:target,slots,warnings:[...new Set(warnings)],outcome:String(data.outcome||'').slice(0,2000),audience:String(data.audience||'').slice(0,500),channel:String(data.channel||'').slice(0,500),conditions:String(data.conditions||'').slice(0,2000)};
+ return {title,children,stock,briefing:prep,cleanup,total,targetMinutes:target,slots,warnings:[...new Set(warnings)],outcome:String(data.outcome||'').slice(0,2000),audience:String(data.audience||'').slice(0,500),channel:String(data.channel||'').slice(0,500),conditions:String(data.conditions||'').slice(0,2000)};
 }
 const usable=(store,rev)=>rev.data.slots.forEach(s=>eligible(store,s.revision,'variant'));
 export function programCommand(store,actor,c){
@@ -73,7 +76,7 @@ export function programCommand(store,actor,c){
      target=store.put({...p,approved:rev.id,draft:null,status:'APPROVED_INTERNAL',version:p.version+1});
    }else if(c.op==='deploy'){
      const program=need(store,'program',c.id);checkVersion(program,c.version);const rev=need(store,'programRevision',program.approved);usable(store,rev);
-     if(!['event','course'].includes(c.refType))fail('Cần loại liên kết sự kiện/lớp');need(store,c.refType,c.refId);
+     if(!['event','course'].includes(c.refType))fail('Cần loại liên kết sự kiện/lớp');if(need(store,c.refType,c.refId).inactive)fail('Nơi triển khai đã ngừng sử dụng');
      const prior=store.all('delivery').find(d=>d.revision===rev.id && d.refType===c.refType && d.refId===c.refId && d.override===String(c.override||'').slice(0,2000));
      if(prior)return {id:prior.id,revision:prior.revision};
      const slots=rev.data.slots.map(s=>({...s,data:staffData(eligible(store,s.revision,'variant').data)}));
@@ -110,8 +113,14 @@ export async function extendedApi({store,actor,path,req,params}){
    requireRight(actor,'view');
    const programs=programList(store,actor,params.preview==='1');
    const deliveries=store.all('delivery').filter(d=>(!params.refType || d.refType===params.refType) && (!params.refId || d.refId===params.refId));
-   const counts=can(actor,'review')?{cores:store.all('core').length,variants:store.all('variant').length,tests:store.all('test').length,deliveries:store.all('delivery').length,feedback:store.all('feedback').length,channelUses:store.all('usage').length,approvals:store.all('revision').filter(r=>r.status==='APPROVED_INTERNAL').length}:null;
-   return {programs,deliveries,counts,feedback:can(actor,'review')?store.all('feedback'):[],refs:['event','course'].flatMap(kind=>store.all(kind).map(x=>({kind,id:x.id,name:x.name})))};
+   const counts=params.preview!=='1' && can(actor,'review')?{cores:store.all('core').length,variants:store.all('variant').length,tests:store.all('test').length,deliveries:store.all('delivery').length,feedback:store.all('feedback').length,channelUses:store.all('usage').length,approvals:store.all('revision').filter(r=>r.status==='APPROVED_INTERNAL').length}:null;
+   const feedback=params.preview!=='1' && can(actor,'review')?store.all('feedback').map(entry=>{
+     const variant=store.get('revision',entry.revision);
+     const id=variant?.data.rdTask || (variant?.data.coreRevision && store.get('revision',variant.data.coreRevision)?.data.rdTask);
+     const project=id && store.get('rdProject',id);
+     return project?{...entry,rdProject:{id:project.id,name:project.name}}:entry;
+   }):[];
+   return {programs,deliveries,counts,feedback,refs:(can(actor,'edit') && params.preview!=='1'?['event','course']:[]).flatMap(kind=>store.all(kind).filter(x=>!x.inactive).map(x=>({kind,id:x.id,name:x.name})))};
  }
  if(path==='program' && req.method==='POST')return programCommand(store,actor,await body(req));
  if(path==='estimate' && req.method==='POST'){requireRight(actor,'edit');return plan(store,await body(req));}

@@ -1,0 +1,15 @@
+**/*.local
+**/*.local/**
+**/*.sqlite*
+**/*.log
+.env*
+!.env.example
+.git
+.codex
+docs
+tests
+dist
+node_modules
+**/*.pdf
+**/application_default_credentials.json
+**/*-firebase-adminsdk-*.json

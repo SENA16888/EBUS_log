@@ -1,10 +1,35 @@
+import {inEducationCohort} from '../../services/education/cohort.mjs';
+export const pilotTarget=(import.meta as any).env.VITE_EDUCATION_TARGET;
+export function educationVisible(accountId:string){
+  return (import.meta as any).env.VITE_EDUCATION_V2==='true' && (!pilotTarget || inEducationCohort(accountId,(import.meta as any).env.VITE_EDUCATION_COHORT));
+}
 export async function api(path: string, command?: unknown) {
-  const response = await fetch('/api/education/'+path, command === undefined ? {cache:'no-store'} : {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(command)
+  const headers: Record<string,string> = {};
+  if(stagingLogin){
+    const {educationToken}=await import('../../services/education/staffLogin');
+    const token=await educationToken();
+    if(token)headers.Authorization='Bearer '+token;
+    const account=localStorage.getItem('ebus_current_user');
+    if(account && pilotTarget!=='staging')headers['X-EBUS-Account']=account;
+  }
+  const response = await fetch('/api/education/'+path, command === undefined ? {cache:'no-store',headers} : {
+    method:'POST', headers:{...headers,'Content-Type':'application/json'}, body:JSON.stringify(command)
   });
   const result=await response.json().catch(()=>({error:'Dịch vụ Nội dung GD chưa kết nối.'}));
   if(!response.ok || result.error)throw Error(result.error || 'Không thể tải dữ liệu');
   return result;
+}
+export const stagingLogin = (import.meta as any).env.VITE_EDUCATION_STAFF_AUTH === 'true';
+export async function signInStaff(){
+  const {educationToken}=await import('../../services/education/staffLogin');
+  await educationToken(true);
+}
+export async function downloadEducation(path:string) {
+  const data=await api(path);
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='edulab-content.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export const labels: Record<string,string> = {
  title:'Tên',question:'Câu hỏi trung tâm',summary:'Giới thiệu',imageUrl:'URL ảnh bìa',domain:'Lĩnh vực',topic:'Chủ đề',aliases:'Từ đồng nghĩa',age:'Đối tượng',channel:'Kênh',format:'Hình thức',difficulty:'Độ khó',constraints:'Điều kiện triển khai',owner:'Người phụ trách',

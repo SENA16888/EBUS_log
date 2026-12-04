@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {body} from './api.mjs';
 import {checkVersion,requireRight,need,eligible,can} from './workflow.mjs';
 import {validText} from './programs.mjs';
-import {fail} from './store.mjs';
+import {fail} from './domain.mjs';
 import {safeUrl} from '../../services/education/model.mjs';
 const channels=['web','elearning','family','partner','school','sale'];
 function channel(value){if(!channels.includes(value))fail('Phạm vi không hợp lệ');return value;}
@@ -45,7 +45,8 @@ export function distributionCommand(store,actor,c){
      const rev=eligible(store,c.revision,'variant');
      const policy=need(store,'policy',c.policyId);
      if(policy.revision!==rev.id || !policy.approved || !Number.isFinite(policy.amount) || policy.amount<0 || !policy.currency || !policy.asOf || !policy.approvedBy)fail('Chưa có giá trong chính sách đã xác nhận');
-     item={kind:'offer',id:randomUUID(),revision:rev.id,amount:policy.amount,currency:policy.currency,asOf:policy.asOf,policy:policy.id,actor:actor.id};
+     if(c.quotationId && need(store,'quotation',c.quotationId).inactive)fail('Báo giá đã ngừng sử dụng');
+     item={...(c.quotationId?{quotationId:c.quotationId}:{}),kind:'offer',id:randomUUID(),revision:rev.id,amount:policy.amount,currency:policy.currency,asOf:policy.asOf,policy:policy.id,actor:actor.id};
    }else if(c.op==='prepare'){
      requireRight(actor,'edit');
      const scope=channel(c.scope),kind=c.targetKind;
@@ -87,7 +88,7 @@ export async function distributionApi({store,actor,path,req,params}){
  if(path==='distribution' && req.method==='GET'){
    requireRight(actor,'view');
    const review=can(actor,'review')||can(actor,'publish');
-   return {releases:store.all('release').filter(p=>p.revision===params.revision&&(review || p.author===actor.id)),
+   return {quotations:can(actor,'finance')?store.all('quotation').filter(x=>!x.inactive).map(({id,name})=>({id,name})):[],releases:store.all('release').filter(p=>p.revision===params.revision&&(review || p.author===actor.id)),
      suggestions:review?store.all('suggestion').filter(p=>p.revision===params.revision):[],
      policies:can(actor,'finance')?store.all('policy').filter(p=>p.revision===params.revision&&p.approved):[],
      offers:can(actor,'finance')||can(actor,'publish')?store.all('offer').filter(p=>p.revision===params.revision):[]};

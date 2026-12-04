@@ -1,0 +1,4 @@
+{
+  "firestore": {"rules":"education-emulator.rules"},
+  "emulators": {"firestore":{"host":"127.0.0.1","port":14319},"ui":{"enabled":false},"singleProjectMode":true}
+}

@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {fields,gate,safeUrl} from '../../services/education/model.mjs';
-import {entity,fail} from './store.mjs';
+import {entity,fail} from './domain.mjs';
 export const can=(actor,right)=>actor?.active !== false && Array.isArray(actor?.rights) && (!actor.machine || right==='suggest') && actor.rights.includes(right);
 export function requireRight(actor,right){if(!can(actor,right))fail('Không đủ quyền',403);}
 export function need(store,kind,id){return typeof id==='string' && store.get(kind,id) || fail('Không tìm thấy '+kind,404);}
@@ -128,6 +128,9 @@ export function change(store,actor,c){
         item.sourceRevision=source.kind==='core' && kind==='variant'?source.approved:source.revision;
       }
       const patch={...inherited,...cleanData(c.data)};
+      for(const [field,kind] of [['device','device'],['rdTask','rdProject']]){
+        if(patch[field] && patch[field]!==data[field] && need(store,kind,patch[field]).inactive)fail('Tham chiếu đã ngừng sử dụng');
+      }
       if(patch.bom && !can(actor,'cost')){
         if(patch.bom.some(line=>line.cost!=null) || data.bom?.some(line=>line.cost!=null))fail('Quyền sửa giá vốn bắt buộc',403);
       }
