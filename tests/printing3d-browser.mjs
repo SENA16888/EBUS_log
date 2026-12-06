@@ -12,9 +12,11 @@ const tailwindScript = process.env.TAILWIND_TEST_SCRIPT || join(tmpdir(), 'print
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const until = async fn => { for (let i = 0; i < 150; i++) { const result = await fn(); if (result) return result; await sleep(100); } throw Error(`Timeout: ${fn}`); };
 const server = await createServer({ configFile: false, envDir: false, root: process.cwd(),
-  resolve: { alias: [
+  optimizeDeps: { include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
+  resolve: { dedupe: ['react', 'react-dom'], alias: [
     { find: /^.*\/services\/firebaseService$/, replacement: resolve('tests/fixtures/education-offline-firebase.mjs') },
-    { find: /^.*\/services\/printing3dPersistence$/, replacement: resolve('tests/fixtures/printing3d-offline-persistence.ts') }
+    { find: /^.*\/services\/printing3dPersistence$/, replacement: resolve('tests/fixtures/printing3d-offline-persistence.ts') },
+    { find: /^.*\/services\/printing3dPublicPersistence$/, replacement: resolve('tests/fixtures/printing3d-offline-persistence.ts') }
   ] },
   define: { 'import.meta.env.VITE_EDUCATION_V2': 'false', 'process.env.API_KEY': '""', 'process.env.GEMINI_API_KEY': '""' },
   server: { host: '127.0.0.1', port: 0, hmr: false },
@@ -24,7 +26,7 @@ const server = await createServer({ configFile: false, envDir: false, root: proc
         res.setHeader('Content-Type', 'application/javascript'); return res.end(readFileSync(tailwindScript));
       }
       if (req.url !== '/printing3d-test') return next();
-      const html = readFileSync('index.html', 'utf8').replace('https://cdn.tailwindcss.com', existsSync(tailwindScript) ? '/printing3d-test-tailwind.js' : 'https://cdn.tailwindcss.com').replace('<div id="root"></div>', '<div id="root"></div><script>localStorage.setItem("ebus_current_user","pilot-editor")</script>');
+      const html = readFileSync('index.html', 'utf8').replace('https://cdn.tailwindcss.com', existsSync(tailwindScript) ? '/printing3d-test-tailwind.js' : 'https://cdn.tailwindcss.com').replace('<div id="root"></div>', '<div id="root"></div><script>if(!location.hash.includes("printing3d="))localStorage.setItem("ebus_current_user","pilot-editor")</script>');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.end(await vite.transformIndexHtml(req.url, html));
     });
@@ -55,7 +57,7 @@ try {
   const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
   const run = async expression => { const r = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || 'Browser error'); return r.result.value; };
-  const body = () => run('document.body.innerText');
+  const body = () => run("document.body?.innerText || ''");
   debug = async () => ({ body: (await body()).slice(-7000), errors, input: await run(`({scan:document.querySelector('#printing3d-scan')?.value,active:document.activeElement?.outerHTML})`) });
   const click = async (text, scope = 'document') => {
     const found = await run(`Array.from(${scope}.querySelectorAll('button')).find(b=>b.textContent.trim()===${JSON.stringify(text)} && !b.disabled)?.click() ?? false`);
@@ -130,6 +132,52 @@ try {
   assert(await run('document.documentElement.scrollWidth<=window.innerWidth+1'), 'Mobile horizontal overflow');
   assert(await run(`Array.from(document.querySelectorAll('main')).every(el=>el.scrollWidth<=el.clientWidth+1)`), 'Mobile main content overflow');
   writeFileSync(join(tmpdir(), 'printing3d-mobile-preview.png'), Buffer.from((await call('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
+  await click('Gửi thẻ / Zalo');
+  await until(() => run(`!!document.querySelector('input[aria-label="Liên kết theo dõi thẻ"]')?.value`));
+  const parentUrl = await run(`document.querySelector('input[aria-label="Liên kết theo dõi thẻ"]').value`);
+  assert.match(parentUrl, /#printing3d=[a-f0-9]{64}$/);
+  assert((await run(`document.querySelector('textarea[aria-label="Nội dung gửi phụ huynh"]').value`)).includes('1.650g'));
+  await run(`Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async text=>window.copiedMessage=text}})`);
+  await click('Sao chép tin nhắn');
+  assert((await run('window.copiedMessage')).includes(parentUrl));
+  assert((await run('window.copiedMessage')).includes('0012345678901'));
+  await call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir });
+  await click('Tải ảnh barcode (PNG)');
+  await until(() => existsSync(join(dir, 'the-in-3d-0012345678901.png')));
+  assert.equal(readFileSync(join(dir, 'the-in-3d-0012345678901.png')).subarray(1, 4).toString(), 'PNG');
+  await run(`document.querySelector('button[aria-label="Đóng chia sẻ"]')?.click()`);
+  const parentNavigate = async link => {
+    await call('Page.navigate', { url: 'about:blank' }, sessionId);
+    await call('Page.navigate', { url: link }, sessionId);
+    await until(async () => (await body()).includes('Trang theo dõi dành cho phụ huynh'));
+    await until(async () => !(await body()).includes('Đang tải thẻ'));
+  };
+  await run(`localStorage.removeItem('ebus_current_user')`);
+  await parentNavigate(parentUrl);
+  assert((await body()).includes('Robot và móc khóa'));
+  assert((await body()).includes('1.650g'));
+  assert(!(await body()).includes('0901234567'));
+  assert(!(await body()).includes('Ghi nhận in'));
+  assert(!(await body()).includes('Dang nhap'));
+  assert.equal(await run('window.__printing3dPrivateReads || 0'), 0);
+  assert.equal(await run(`localStorage.getItem('ebus_current_user')`), null);
+  assert(await run(`!!document.querySelector('svg[aria-label="Barcode 0012345678901"]')`));
+  assert(await run('document.documentElement.scrollWidth<=window.innerWidth+1'));
+  writeFileSync(join(tmpdir(), 'printing3d-parent-preview.png'), Buffer.from((await call('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
+  await click('Phóng to barcode'); assert(await run(`!!document.querySelector('[role="dialog"]')`));
+  await run(`document.querySelector('button[aria-label="Đóng barcode phóng to"]').click()`);
+  await parentNavigate(url + '#printing3d=invalid');
+  assert((await body()).includes('Liên kết không còn khả dụng'));
+  assert(!(await body()).includes('Robot và móc khóa'));
+  assert.equal(await run('window.__printing3dPrivateReads || 0'), 0);
+  await call('Page.navigate', { url }, sessionId);
+  await until(() => run(`!!document.querySelector('input[placeholder="So dien thoai"]:not(:disabled)')`));
+  await fill('input[placeholder="So dien thoai"]', '0000000001'); await click('Dang nhap');
+  await until(async () => (await body()).includes('Thành viên in 3D')); await click('Thành viên in 3D');
+  await until(async () => (await body()).includes('An thử nghiệm'));
+  await fill('#printing3d-scan', '0012345678901'); await click('Tra cứu');
+  await until(async () => (await body()).includes('Robot và móc khóa'));
+  console.log('PASS Zalo message copy, PNG download, no-login parent route and invalid link isolation');
   await click('Reset thẻ'); await field('Tên người dùng mới (không bắt buộc)', 'Bình thử nghiệm');
   await field('Nhập 0012345678901 để xác nhận reset', '000000');
   await run(`document.querySelector('[role="dialog"] form').requestSubmit()`); await until(async () => (await body()).includes('Nhập đúng barcode'));
@@ -142,6 +190,10 @@ try {
   assert(!(await body()).includes('Robot và móc khóa'));
   await run(`Array.from(document.querySelectorAll('label')).find(el=>el.textContent.includes('Gồm cả người dùng trước')).querySelector('input').click()`);
   assert((await body()).includes('Robot và móc khóa'));
+  await parentNavigate(parentUrl);
+  assert((await body()).includes('Liên kết không còn khả dụng'));
+  assert(!(await body()).includes('Bình thử nghiệm'));
+  assert(!(await body()).includes('Robot và móc khóa'));
   console.log('PASS barcode-only output, responsive layout, reset confirmation and historical owners');
   assert.deepEqual(errors, []);
   console.log(`Preview: ${screenshotPath}`);

@@ -1311,6 +1311,7 @@ export interface Printing3dCard {
   renewalCount: number;
   version: number;
   updatedAt: string;
+  publicShareToken?: string | null;
 }
 
 export type Printing3dAction =
@@ -1338,6 +1339,34 @@ export interface Printing3dEntry {
   expiresAt?: string;
   previousMembership?: Printing3dCard;
   previousProfile?: { memberName: string; parentPhone: string };
+}
+
+export interface Printing3dPublicCard {
+  active: true;
+  barcode: string;
+  memberName: string;
+  assignedAt: string;
+  purchasedAt: string | null;
+  expiresAt: string | null;
+  balanceGrams: number;
+  usedGrams: number;
+  printCount: number;
+  renewalCount: number;
+  version: number;
+  updatedAt: string;
+}
+
+export interface Printing3dPublicEntry {
+  id: string;
+  kind: 'PRINT' | 'RENEW';
+  occurredAt: string;
+  balanceAfterGrams: number;
+  grams: number;
+  note: string;
+  printCount?: number;
+  period?: Printing3dPeriod;
+  startsAt?: string;
+  expiresAt?: string;
 }
 
 export interface AppState {

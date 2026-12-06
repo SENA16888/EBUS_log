@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CreditCard, History, Pencil, Plus, Printer, RefreshCw, RotateCcw, ScanBarcode, Search, X } from 'lucide-react';
+import { CreditCard, History, Pencil, Plus, Printer, RefreshCw, RotateCcw, ScanBarcode, Search, Share2, X } from 'lucide-react';
 import JsBarcode from 'jsbarcode';
 import { Printing3dAction, Printing3dCard, Printing3dEntry, Printing3dPeriod, UserAccount } from '../types';
 import { hasPermission } from '../services/accessControl';
 import { generatePrintingBarcode, isPrintingBarcode, normalizePrintingBarcode, printing3dExpiry, printing3dStatus } from '../services/printing3dService';
-import { findPrinting3dCard, loadPrinting3dCards, loadPrinting3dHistory, savePrinting3dAction } from '../services/printing3dPersistence';
+import { findPrinting3dCard, loadPrinting3dCards, loadPrinting3dHistory, preparePrinting3dShare, savePrinting3dAction } from '../services/printing3dPersistence';
+import { Printing3dShareDialog } from './Printing3dShareDialog';
 
 const inputClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100';
 const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed';
@@ -67,6 +68,8 @@ export function Printing3dManager({ currentUser }: { currentUser: UserAccount })
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [checked, setChecked] = useState<string[]>([]);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [shareState, setShareState] = useState<{ barcode: string; card: Printing3dCard | null; loading: boolean; error: string } | null>(null);
+  const shareBusy = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [now, setNow] = useState(() => new Date());
   const scanInput = useRef<HTMLInputElement>(null);
@@ -134,6 +137,17 @@ export function Printing3dManager({ currentUser }: { currentUser: UserAccount })
   const print = (items: Printing3dCard[]) => {
     try { printBarcodes(items); setScanError(''); } catch (cause) { setScanError((cause as Error).message); }
   };
+  const openShare = async (barcode: string) => {
+    if (shareBusy.current) return;
+    shareBusy.current = true;
+    setShareState({ barcode, card: null, loading: true, error: '' });
+    try {
+      const card = await preparePrinting3dShare(barcode, currentUser);
+      setCards(previous => [...previous.filter(item => item.id !== card.id), card]);
+      setShareState({ barcode, card, loading: false, error: '' });
+    } catch (cause) { setShareState({ barcode, card: null, loading: false, error: cause instanceof Error ? cause.message : 'Chưa chuẩn bị được liên kết. Vui lòng thử lại.' }); }
+    finally { shareBusy.current = false; }
+  };
 
   return <div className="space-y-5 pb-8">
     <header className="flex flex-wrap items-start justify-between gap-3">
@@ -176,6 +190,7 @@ export function Printing3dManager({ currentUser }: { currentUser: UserAccount })
           <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">{[['Phát hành thẻ', formatTime(selected.issuedAt)], ['Bắt đầu người dùng hiện tại', formatTime(selected.assignedAt)], ['Mua / kích hoạt lần đầu', formatTime(selected.purchasedAt)], ['Hết hạn lúc (giờ Việt Nam)', formatTime(selected.expiresAt)]].map(([label, value]) => <div key={label}><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 font-medium">{value}</dd></div>)}</dl>
           {printing3dStatus(selected, now) === 'EXPIRED' && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Thẻ đã hết hạn. {formatNumber(selected.balanceGrams)}g còn dư được giữ lại và cộng tiếp khi cùng người dùng gia hạn. Cần gia hạn để tiếp tục in.</p>}
           <div className="mt-4 flex flex-wrap gap-2">{canEdit && <><button className={primaryClass} disabled={!ready || printing3dStatus(selected, now) !== 'ACTIVE' || selected.balanceGrams <= 0} onClick={() => setEditor({ kind: 'PRINT', card: selected })}><Plus size={16} />Ghi nhận in</button><button className={buttonClass} disabled={!ready} onClick={() => setEditor({ kind: 'RENEW', card: selected })}><RefreshCw size={15} />Thu tiền / Gia hạn</button><button className={buttonClass} disabled={!ready} onClick={() => setEditor({ kind: 'PROFILE', card: selected })}><Pencil size={15} />Thông tin</button></>}<button className={buttonClass} onClick={() => print([selected])}><Printer size={15} />In barcode</button>{canReset && <button className={`${buttonClass} !text-rose-700`} disabled={!ready} onClick={() => setEditor({ kind: 'RESET', card: selected })}><RotateCcw size={15} />Reset thẻ</button>}</div>
+          {canEdit && <button className={`${buttonClass} mt-3 !border-indigo-200 !text-indigo-700`} disabled={!ready || shareBusy.current} onClick={() => void openShare(selected.barcode)}><Share2 size={16} />Gửi thẻ / Zalo</button>}
           <p className="mt-3 text-xs leading-relaxed text-slate-500">Mỗi lần thu tiền gia hạn cấp 1.000g. Gia hạn sớm nối tiếp hạn cũ; gia hạn sau khi hết hạn tính từ lúc thu tiền. Thẻ in chỉ có barcode và số barcode.</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-bold"><History size={17} />Lịch sử thẻ</h3><label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={allHistory} onChange={event => setAllHistory(event.target.checked)} />Gồm cả người dùng trước</label></div>
@@ -190,6 +205,7 @@ export function Printing3dManager({ currentUser }: { currentUser: UserAccount })
       </section> : <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500"><ScanBarcode size={40} className="mx-auto mb-4 text-indigo-300" /><h2 className="font-semibold text-slate-700">Quét hoặc chọn một thẻ</h2><p className="mt-2 text-sm">Thông tin thành viên, hạn dùng, nhựa còn lại và lịch sử in sẽ hiển thị tại đây.</p></div>}
     </div>
     {editor && <CardEditor editor={editor} onClose={() => { setEditor(null); scanInput.current?.focus(); }} onSave={save} />}
+    {shareState && <Printing3dShareDialog card={shareState.card} loading={shareState.loading} error={shareState.error} onClose={() => { setShareState(null); scanInput.current?.focus(); }} onRetry={() => void openShare(shareState.barcode)} />}
   </div>;
 }
 

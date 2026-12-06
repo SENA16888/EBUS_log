@@ -9,7 +9,7 @@ export const isPrintingBarcode = (value: string) => /^\d{6,24}$/.test(value);
 export const generatePrintingBarcode = () => `30${Array.from(crypto.getRandomValues(new Uint8Array(11)), n => n % 10).join('')}`;
 const roundGrams = (value: number) => Math.round(value * 100) / 100;
 
-export function printing3dStatus(card: Printing3dCard, now = new Date()): 'UNACTIVATED' | 'ACTIVE' | 'EXPIRED' {
+export function printing3dStatus(card: Pick<Printing3dCard, 'expiresAt'>, now = new Date()): 'UNACTIVATED' | 'ACTIVE' | 'EXPIRED' {
   if (!card.expiresAt) return 'UNACTIVATED';
   return new Date(card.expiresAt).getTime() > now.getTime() ? 'ACTIVE' : 'EXPIRED';
 }
@@ -98,7 +98,7 @@ export function applyPrinting3dAction(
       if (normalizePrintingBarcode(action.confirmBarcode) !== barcode) throw new Error('Nhập đúng barcode để xác nhận reset.');
       entry.previousMembership = { ...card };
       card = { ...card, ...profile(action.memberName, action.parentPhone), membershipId: entryId, assignedAt: timestamp,
-        purchasedAt: null, expiresAt: null, balanceGrams: 0, usedGrams: 0, printCount: 0, renewalCount: 0 };
+        purchasedAt: null, expiresAt: null, balanceGrams: 0, usedGrams: 0, printCount: 0, renewalCount: 0, publicShareToken: null };
       break;
     default:
       throw new Error('Thao tác không hợp lệ.');

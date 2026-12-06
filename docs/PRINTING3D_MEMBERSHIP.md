@@ -39,9 +39,36 @@ Chọn **In barcode** ở chi tiết thẻ hoặc chọn nhiều thẻ trong dan
 - Chỉ báo thành công sau khi máy chủ xác nhận. Nếu lỗi kết nối, biểu mẫu giữ nguyên để thử lại. Khi gặp xung đột phiên bản: đóng biểu mẫu, tải lại hoặc quét lại thẻ, kiểm tra rồi nhập lại thao tác.
 - Danh sách được tải khi mở module/bấm **Tải lại**; quét hoặc mở thẻ luôn đọc lại thẻ từ máy chủ. Module cần kết nối Firebase. Cấu hình Firestore của môi trường triển khai phải cho phép các collection mới theo mô hình truy cập hiện tại; không có thay đổi cấu hình/rules trực tuyến trong lần triển khai mã này.
 
+## Gửi thẻ online qua Zalo
+
+1. Mở thẻ và chọn **Gửi thẻ / Zalo**. Hệ thống chuẩn bị liên kết riêng, đồng thời đưa lịch sử của người đang dùng thẻ lên trang theo dõi.
+2. Chọn mẫu **Gửi thẻ thành viên** hoặc **Thông báo sau gia hạn**. Nội dung được điền sẵn tên, barcode, nhựa còn lại, hạn dùng và link. Có thể sửa lời nhắn trước khi sao chép.
+3. Bấm **Sao chép tin nhắn**, dán vào cuộc trò chuyện Zalo của phụ huynh. Bấm **Tải ảnh barcode (PNG)** rồi đính kèm ảnh đó. Nếu điện thoại hỗ trợ chia sẻ tệp, **Chia sẻ qua ứng dụng** mở menu gửi cả ảnh và nội dung; chọn Zalo trong menu của thiết bị.
+4. Có thể dùng **Sao chép link** hoặc **Xem trang phụ huynh** để kiểm tra trước khi gửi.
+
+Phần mềm chuẩn bị nội dung để người quản lý gửi, không tự gửi tin vào tài khoản Zalo. Tin nhắn là thông tin tại thời điểm soạn; phụ huynh mở link để xem số dư hiện tại.
+
+Trang phụ huynh hoạt động trên điện thoại, không yêu cầu đăng nhập phần mềm. Trang hiển thị tên, barcode có thể phóng to/tải PNG, ngày mua, hạn dùng, nhựa còn lại, nhựa đã dùng, tổng số lần in và lịch sử in/gia hạn. Trang tự tải lại mỗi 30 giây khi đang mở, khi quay lại tab và khi bấm **Tải lại**. Ghi chú lượt in được hiển thị cho phụ huynh; ghi chú thu tiền, số điện thoại, người thao tác và lịch sử chủ thẻ cũ không được đưa vào dữ liệu trang này.
+
+Mỗi liên kết chứa mã ngẫu nhiên 256 bit, không sử dụng barcode làm khóa truy cập. Người có link có thể xem thẻ; chỉ gửi trong cuộc trò chuyện của đúng phụ huynh. Khi reset thẻ, liên kết cũ bị vô hiệu hóa trong cùng giao dịch reset; trang cũ không chuyển sang người mới. Bấm **Gửi thẻ / Zalo** cho người mới để tạo một link khác.
+
+### Địa chỉ online và lưu trữ
+
+- Link có dạng `https://dia-chi-phan-mem/#printing3d=<ma-rieng>`, giữ nguyên thư mục con của địa chỉ đang mở. Không cần cấu hình server rewrite cho đường dẫn mới.
+- Mặc định dùng địa chỉ đang chạy phần mềm. Nếu cần soạn từ một môi trường khác, cấu hình `VITE_PUBLIC_APP_URL` bằng địa chỉ online của bản đã triển khai. Link localhost không dùng được trên máy phụ huynh.
+- `printing3dPublicCards/{token}` chứa bản thông tin đã lọc; subcollection `entries` chỉ chứa lịch sử in/gia hạn của người hiện tại. Không đọc `AppState` hoặc collection nội bộ khi mở trang phụ huynh.
+- Khi tạo link cho thẻ có sẵn, lịch sử được sao chép theo lô tối đa 400 bản ghi. Link chỉ được kích hoạt sau khi hoàn tất và xác nhận phiên bản thẻ không thay đổi. Bản chuẩn bị bị lỗi giữ `active: false`, không tạo link sử dụng được; có thể dọn các bản chuẩn bị lỗi bằng công cụ quản trị sau này.
+- Khi thẻ đã có link, mỗi lần in, gia hạn hoặc sửa tên sẽ cập nhật bản dành cho phụ huynh cùng giao dịch với thẻ. Reset ghi đè bản công khai cũ bằng trạng thái ngừng hoạt động, giữ lịch sử quản trị nguyên vẹn.
+
+### Firestore khi triển khai
+
+Trang phụ huynh đọc trực tiếp bản dữ liệu đã lọc, không gọi đăng nhập ẩn danh. Môi trường triển khai cần cho phép đọc document công khai theo token; không cho phép liệt kê toàn bộ `printing3dPublicCards`. Quyền đọc subcollection `entries` phải phụ thuộc document cha có `active == true`. Quyền ghi phải dành cho nhân sự được xác thực ở máy chủ, không cấp cho người chỉ có link.
+
+Mã nguồn hiện có của ứng dụng dùng Anonymous Auth và quyền nhân sự phía giao diện; phần này không thay thế xác thực nhân sự bằng cơ chế mới, và chưa chỉnh rules của Firebase thật. Không dùng wildcard `allow read, write: if true` trong hướng dẫn phát triển cũ làm bảo vệ dữ liệu khi phát hành cho khách. Cần đối chiếu rules thực tế với các điều kiện trên trước khi đưa link ra ngoài; chặn danh sách và ghi dữ liệu phải được thực thi ở Firestore, không chỉ ở giao diện. Các collection riêng giúp cấu hình quyền này mà không phải công khai dữ liệu thẻ nội bộ.
+
 ## Kiểm tra cho lập trình viên
 
-- `npm run test:printing3d`: nghiệp vụ ngày, số dư, reset, phân quyền, giao dịch nguyên tử, lỗi mạng và xung đột phiên bản bằng Firebase giả lập trong bộ nhớ.
+- `npm run test:printing3d`: nghiệp vụ ngày, số dư, reset, phân quyền, giao dịch nguyên tử, lỗi mạng, xung đột phiên bản, lọc dữ liệu công khai, liên kết và bản chuẩn bị lịch sử bằng Firebase giả lập trong bộ nhớ.
 - `npm run test:printing3d:browser`: kiểm tra App và giao diện bằng Chrome/Edge headless, với dữ liệu thử lưu cục bộ, không ghi vào Firebase thật. Có thể đặt `CHROME_BIN` nếu trình duyệt ở đường dẫn khác. Cần truy cập Tailwind CDN như ứng dụng hiện tại; khi kiểm tra ngoại tuyến, đặt `TAILWIND_TEST_SCRIPT` đến bản sao script CDN đã tải về.
 - `npm run build`: tạo bản production.
 
