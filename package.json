@@ -12,7 +12,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:rnd": "node --test tests/researchDevelopment*.test.mjs"
+    "test:rnd": "node --test tests/researchDevelopment*.test.mjs",
+    "test:printing3d": "node --test tests/printing3d*.test.mjs",
+    "test:printing3d:browser": "node tests/printing3d-browser.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.33.0",

@@ -728,6 +728,9 @@ export type AccessPermission =
   | 'COURSES_VIEW'
   | 'COURSES_EDIT'
   | 'COURSES_DELETE'
+  | 'PRINTING3D_VIEW'
+  | 'PRINTING3D_EDIT'
+  | 'PRINTING3D_RESET'
   | 'INVENTORY_VIEW'
   | 'INVENTORY_EDIT'
   | 'INVENTORY_DELETE'
@@ -1289,6 +1292,53 @@ export type RDMutation =
   | { kind: 'project'; record: RDProject }
   | { kind: 'task'; record: RDTask }
   | { kind: 'update'; record: RDUpdate };
+
+export type Printing3dPeriod = '30_DAYS' | 'MONTH';
+
+export interface Printing3dCard {
+  id: string;
+  barcode: string;
+  issuedAt: string;
+  membershipId: string;
+  assignedAt: string;
+  memberName: string;
+  parentPhone: string;
+  purchasedAt: string | null;
+  expiresAt: string | null;
+  balanceGrams: number;
+  usedGrams: number;
+  printCount: number;
+  renewalCount: number;
+  version: number;
+  updatedAt: string;
+}
+
+export type Printing3dAction =
+  | { kind: 'ISSUE'; barcode: string; memberName: string; parentPhone: string }
+  | { kind: 'PROFILE'; barcode: string; expectedVersion: number; memberName: string; parentPhone: string }
+  | { kind: 'RENEW'; barcode: string; expectedVersion: number; amountVnd: number; period: Printing3dPeriod; note: string }
+  | { kind: 'PRINT'; barcode: string; expectedVersion: number; grams: number; printCount: number; note: string }
+  | { kind: 'RESET'; barcode: string; expectedVersion: number; memberName: string; parentPhone: string; confirmBarcode: string; note: string };
+
+export interface Printing3dEntry {
+  id: string;
+  cardId: string;
+  membershipId: string;
+  kind: Printing3dAction['kind'];
+  occurredAt: string;
+  memberName: string;
+  actor: { id: string; name: string };
+  note: string;
+  balanceAfterGrams: number;
+  grams?: number;
+  printCount?: number;
+  amountVnd?: number;
+  period?: Printing3dPeriod;
+  startsAt?: string;
+  expiresAt?: string;
+  previousMembership?: Printing3dCard;
+  previousProfile?: { memberName: string; parentPhone: string };
+}
 
 export interface AppState {
   inventory: InventoryItem[];

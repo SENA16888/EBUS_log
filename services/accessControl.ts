@@ -1,6 +1,6 @@
 import { AccessPermission, AccessRole, UserAccount } from '../types';
 
-export const ACCESS_PERMISSION_VERSION = 6;
+export const ACCESS_PERMISSION_VERSION = 7;
 
 export const ACCESS_PERMISSION_GROUPS: { group: string; items: { key: AccessPermission; label: string }[] }[] = [
   {
@@ -16,6 +16,14 @@ export const ACCESS_PERMISSION_GROUPS: { group: string; items: { key: AccessPerm
       { key: 'COURSES_VIEW', label: 'Xem quan ly khoa hoc' },
       { key: 'COURSES_EDIT', label: 'Them/sua hoc vien, lop, diem danh, hoc phi' },
       { key: 'COURSES_DELETE', label: 'Xoa du lieu khoa hoc' }
+    ]
+  },
+  {
+    group: 'Thành viên in 3D',
+    items: [
+      { key: 'PRINTING3D_VIEW', label: 'Xem thẻ, số dư nhựa và lịch sử in' },
+      { key: 'PRINTING3D_EDIT', label: 'Phát hành thẻ, sửa thông tin, thu tiền gia hạn và ghi nhận in' },
+      { key: 'PRINTING3D_RESET', label: 'Reset thẻ để cấp cho người mới' }
     ]
   },
   {
@@ -126,6 +134,7 @@ const LEGACY_ROLE_VIEW_PERMISSIONS: Record<Exclude<AccessRole, 'ADMIN'>, AccessP
 };
 
 const MODULE_VIEW_DEPENDENCIES: { view: AccessPermission; related: AccessPermission[] }[] = [
+  { view: 'PRINTING3D_VIEW', related: ['PRINTING3D_EDIT', 'PRINTING3D_RESET'] },
   { view: 'INVENTORY_VIEW', related: ['INVENTORY_EDIT', 'INVENTORY_DELETE'] },
   { view: 'COURSES_VIEW', related: ['COURSES_EDIT', 'COURSES_DELETE'] },
   { view: 'PACKAGES_VIEW', related: ['PACKAGES_EDIT', 'PACKAGES_DELETE'] },
@@ -167,7 +176,7 @@ export const normalizePermissionsForRole = (
   );
 
   const hasAnyViewPermission = Array.from(nextPermissions).some(permission => permission.endsWith('_VIEW'));
-  const isLegacyPermissions = permissionsVersion !== ACCESS_PERMISSION_VERSION;
+  const isLegacyPermissions = (permissionsVersion ?? 0) < 6;
 
   if (isLegacyPermissions && !hasAnyViewPermission) {
     LEGACY_ROLE_VIEW_PERMISSIONS[role].forEach(permission => nextPermissions.add(permission));
@@ -181,6 +190,12 @@ export const normalizePermissionsForRole = (
     nextPermissions.add('REPORTS_VIEW');
     nextPermissions.add('COURSES_VIEW');
     nextPermissions.add('COURSES_EDIT');
+  }
+
+  if ((permissionsVersion ?? 0) < 7 && role === 'MANAGER') {
+    nextPermissions.add('PRINTING3D_VIEW');
+    nextPermissions.add('PRINTING3D_EDIT');
+    nextPermissions.add('PRINTING3D_RESET');
   }
 
   MODULE_VIEW_DEPENDENCIES.forEach(({ view, related }) => {

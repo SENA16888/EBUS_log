@@ -30,6 +30,8 @@ import { ACCESS_PERMISSION_VERSION, getDefaultPermissionsForRole, hasPermission,
 import { AccessManager } from './components/AccessManager';
 import { LoginModal } from './components/LoginModal';
 
+const Printing3dManager = React.lazy(() => import('./components/Printing3dManager').then(module => ({ default: module.Printing3dManager })));
+
 const generateId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const getEventStaffSessions = (staff?: Pick<EventStaffAllocation, 'session' | 'sessions'>) => {
@@ -41,7 +43,7 @@ const getEventStaffSessions = (staff?: Pick<EventStaffAllocation, 'session' | 's
 const getEventStaffAllocationKey = (staff: EventStaffAllocation, index?: number) =>
   staff.id || staff.autoKey || `${staff.employeeId}-${staff.shiftDate || 'no-date'}-${getEventStaffSessions(staff).join('-') || staff.session || 'no-session'}-${index ?? 0}`;
 
-type AppTab = 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
+type AppTab = 'dashboard' | 'reports' | 'courses' | 'printing3d' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
 
 const PRIMARY_CONTENT_PROGRAM_ID = 'primary-content-program';
 
@@ -472,6 +474,7 @@ const App: React.FC = () => {
   const canViewDashboard = can('DASHBOARD_VIEW');
   const canViewReports = can('REPORTS_VIEW');
   const canViewCourses = can('COURSES_VIEW');
+  const canViewPrinting3d = can('PRINTING3D_VIEW');
   const canViewInventory = can('INVENTORY_VIEW');
   const canViewStocktake = canViewInventory;
   const canViewPackages = can('PACKAGES_VIEW');
@@ -488,6 +491,7 @@ const App: React.FC = () => {
     (canViewDashboard && 'dashboard') ||
     (canViewReports && 'reports') ||
     (canViewCourses && 'courses') ||
+    (canViewPrinting3d && 'printing3d') ||
     (canViewEvents && 'events') ||
     (canViewEducation && 'education') ||
     (canViewInteractiveDevices && 'interactiveDevices') ||
@@ -588,6 +592,7 @@ const App: React.FC = () => {
       dashboard: canViewDashboard,
       reports: canViewReports,
       courses: canViewCourses,
+      printing3d: canViewPrinting3d,
       inventory: canViewInventory,
       stocktake: canViewStocktake,
       events: canViewEvents,
@@ -609,6 +614,7 @@ const App: React.FC = () => {
     canViewDashboard,
     canViewReports,
     canViewCourses,
+    canViewPrinting3d,
     canViewEmployees,
     canViewInventory,
     canViewStocktake,
@@ -2799,6 +2805,7 @@ const App: React.FC = () => {
       canViewDashboard={canViewDashboard}
       canViewReports={canViewReports}
       canViewCourses={canViewCourses}
+      canViewPrinting3d={canViewPrinting3d}
       canViewInventory={canViewInventory}
       canViewStocktake={canViewStocktake}
       canViewPackages={canViewPackages}
@@ -2814,6 +2821,11 @@ const App: React.FC = () => {
     >
       {activeTab === 'dashboard' && canViewDashboard && <Dashboard appState={appState} />}
       {activeTab === 'reports' && canViewReports && <ReportManager appState={appState} />}
+      {activeTab === 'printing3d' && canViewPrinting3d && currentUser && (
+        <React.Suspense fallback={<p className="p-8 text-slate-500">Đang tải quản lý thẻ in 3D…</p>}>
+          <Printing3dManager key={currentUser.id} currentUser={currentUser} />
+        </React.Suspense>
+      )}
       {activeTab === 'courses' && canViewCourses && (
         <MakerCourseManager
           students={appState.makerStudents || []}

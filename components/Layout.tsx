@@ -9,7 +9,7 @@ import { LogEntry, UserAccount } from '../types';
 
 interface LayoutProps {
   children: React.ReactNode;
-  activeTab: 'dashboard' | 'reports' | 'courses' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
+  activeTab: 'dashboard' | 'reports' | 'courses' | 'printing3d' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
   onTabChange: (tab: LayoutProps['activeTab']) => void;
   logs: LogEntry[];
   currentUser?: UserAccount | null;
@@ -18,6 +18,7 @@ interface LayoutProps {
   canViewDashboard?: boolean;
   canViewReports?: boolean;
   canViewCourses?: boolean;
+  canViewPrinting3d?: boolean;
   canViewInventory?: boolean;
   canViewStocktake?: boolean;
   canViewPackages?: boolean;
@@ -43,6 +44,7 @@ export const Layout: React.FC<LayoutProps> = ({
   canViewDashboard = true,
   canViewReports = true,
   canViewCourses = true,
+  canViewPrinting3d = false,
   canViewInventory = true,
   canViewStocktake = true,
   canViewPackages = true,
@@ -58,6 +60,7 @@ export const Layout: React.FC<LayoutProps> = ({
 }) => {
   const availableTabs: { key: LayoutProps['activeTab']; label: string; icon: LucideIcon }[] = [
     { key: 'courses', label: 'Khóa học STEM', icon: Cuboid },
+    { key: 'printing3d', label: 'Thành viên in 3D', icon: ScanBarcode },
     { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
     { key: 'reports', label: 'Báo cáo', icon: ChartNoAxesCombined },
     { key: 'inventory', label: 'Kho hàng', icon: Package },
@@ -73,6 +76,7 @@ export const Layout: React.FC<LayoutProps> = ({
   ];
   const tabs = availableTabs.filter(tab =>
     (tab.key !== 'courses' || canViewCourses) &&
+    (tab.key !== 'printing3d' || canViewPrinting3d) &&
     (tab.key !== 'dashboard' || canViewDashboard) &&
     (tab.key !== 'reports' || canViewReports) &&
     (tab.key !== 'inventory' || canViewInventory) &&
