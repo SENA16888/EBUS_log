@@ -1369,6 +1369,111 @@ export interface Printing3dPublicEntry {
   expiresAt?: string;
 }
 
+
+// ===== Xưởng chế tạo DAVINCI (Nội dung GD) — bám cấu trúc sheet "Cơ sở dữ liệu sản phẩm chế tạo" =====
+export type WorkshopProductStatus = 'Đang nhập' | 'Chờ duyệt' | 'Cần bổ sung' | 'Đã duyệt';
+export type WorkshopBomScope = '1 sản phẩm' | '1 nhóm' | '1 lớp';
+
+/** Tab "Vật tư và dụng cụ": mã DV-VT-xxx (vật tư) và DV-DC-xxx (dụng cụ). */
+export interface WorkshopMaterial {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  unit: string;
+  spec: string;
+  buyUrl: string;
+  buyPlace: string;
+  imageUrl: string;
+  internalNote: string;
+  updatedAt?: string;
+}
+
+/** Tab "Định mức": một dòng cho mỗi cặp mã sản phẩm – mã vật dụng. */
+export interface WorkshopBomLine {
+  id: string;
+  materialCode: string;
+  quantity: number;
+  scope: WorkshopBomScope;
+  shareCount?: number | null;
+  prepNote: string;
+}
+
+/** Tab "Các bước": đánh số từ 1 cho từng sản phẩm. */
+export interface WorkshopStep {
+  id: string;
+  order: number;
+  title: string;
+  content: string;
+  imageUrl: string;
+  videoUrl: string;
+  docUrl: string;
+}
+
+/** Tab "Sản phẩm": mỗi sản phẩm một mã DV-SP-xxx. */
+export interface WorkshopProduct {
+  id: string;
+  code: string;
+  name: string;
+  status: WorkshopProductStatus;
+  owner: string;
+  topic: string;
+  durationMinutes: number | null;
+  level: string;
+  summary: string;
+  coverUrl: string;
+  photosFolderUrl: string;
+  designFolderUrl: string;
+  videoUrl: string;
+  docUrl: string;
+  internalNote: string;
+  bom: WorkshopBomLine[];
+  steps: WorkshopStep[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type StandardModuleResourceKind = 'PDF' | 'DOC' | 'SHEET' | 'SLIDE' | 'FOLDER' | 'ZIP' | 'VIDEO' | 'IMAGE' | 'MODEL' | 'LINK';
+
+export interface StandardModuleResource {
+  id: string;
+  group: string;
+  code: string;
+  title: string;
+  description: string;
+  url: string;
+  kind: StandardModuleResourceKind;
+  /** PUBLIC: hiện trên web công khai. INTERNAL: chỉ nhân sự xem. */
+  audience: 'PUBLIC' | 'INTERNAL';
+  version: string;
+}
+
+/** Module chuẩn hóa nhiều tài liệu (MOD-01 Marble Run…). */
+export interface StandardModule {
+  id: string;
+  code: string;
+  name: string;
+  subtitle: string;
+  version: string;
+  stage: string;
+  statusNote: string;
+  published: boolean;
+  topic: string;
+  summary: string;
+  drivingQuestion: string;
+  coverUrl: string;
+  galleryUrls: string[];
+  folderUrl: string;
+  ageBands: { id: string; label: string; title: string; description: string }[];
+  facts: { id: string; label: string; value: string }[];
+  team: { id: string; role: string; name: string }[];
+  safetyNotes: string[];
+  resources: StandardModuleResource[];
+  internalNote: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface AppState {
   inventory: InventoryItem[];
   events: Event[];
@@ -1388,6 +1493,9 @@ export interface AppState {
   userAccounts?: UserAccount[];
   payrollAdjustments?: PayrollAdjustment[];
   educationActivities?: EducationActivity[];
+  workshopProducts?: WorkshopProduct[];
+  workshopMaterials?: WorkshopMaterial[];
+  standardModules?: StandardModule[];
   interactiveDevices?: InteractiveDeviceProfile[];
   ehRooms?: string[];
   makerStudents?: MakerStudent[];

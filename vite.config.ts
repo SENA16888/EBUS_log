@@ -8,12 +8,6 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
-        proxy: env.VITE_EDUCATION_V2 === 'true' ? {
-          '/api/education': {
-            target: 'http://127.0.0.1:' + (env.EDU_PORT || '4317'),
-            changeOrigin: false
-          }
-        } : undefined,
       },
       plugins: [react()],
       define: {

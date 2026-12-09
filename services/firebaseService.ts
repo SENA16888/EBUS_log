@@ -86,6 +86,9 @@ export const PERSISTED_STATE_KEYS = [
   'userAccounts',
   'payrollAdjustments',
   'educationActivities',
+  'workshopProducts',
+  'workshopMaterials',
+  'standardModules',
   'interactiveDevices',
   'makerStudents',
   'makerAcademicYears',
@@ -119,6 +122,9 @@ const PERSISTED_COLLECTIONS: Record<PersistedStateKey, string> = {
   userAccounts: 'userAccounts',
   payrollAdjustments: 'payrollAdjustments',
   educationActivities: 'educationActivities',
+  workshopProducts: 'workshopProducts',
+  workshopMaterials: 'workshopMaterials',
+  standardModules: 'standardModules',
   interactiveDevices: 'interactiveDevices',
   makerStudents: 'makerStudents',
   makerAcademicYears: 'makerAcademicYears',
@@ -194,6 +200,9 @@ const sortPersistedRecords = <T>(key: PersistedStateKey, rows: T[]): T[] => {
   }
   if (key === 'inventoryReceipts') {
     return [...rows].sort((a: any, b: any) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+  if (key === 'workshopProducts' || key === 'workshopMaterials' || key === 'standardModules') {
+    return [...rows].sort((a: any, b: any) => String(a.code || a.id).localeCompare(String(b.code || b.id)));
   }
   if (key === 'inventoryAudits') {
     return [...rows].sort((a: any, b: any) => (b.createdAt || '').localeCompare(a.createdAt || ''));

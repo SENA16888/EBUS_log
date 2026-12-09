@@ -1,4 +1,3 @@
-import { DeliveryLinks } from './education/DeliveryLinks';
 import { getTypographyHead, printWhenFontsReady } from '../services/typography';
 import React, { useMemo, useState } from 'react';
 import {
@@ -817,7 +816,6 @@ export const MakerCourseManager: React.FC<MakerCourseManagerProps> = ({
 
       <section className={`rounded-lg border p-4 ${panelClass}`}>
         <h3 className="font-black">Lịch tự sinh - {selectedClass?.name || 'Chưa chọn lớp'}</h3>
-        {(import.meta as any).env.VITE_EDUCATION_V2 === 'true' && selectedClass && <DeliveryLinks type="course" id={selectedClass.id}/>}
         <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
           {sessions.filter(session => session.classId === selectedClass?.id).map(session => (
             <div key={session.id} className="rounded-lg border border-slate-100 bg-slate-50 p-3">

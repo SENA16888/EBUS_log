@@ -4,10 +4,6 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "education:pilot": "node server/education/main.mjs --pilot",
-    "education:serve": "node server/education/main.mjs",
-    "education:migrate": "node scripts/edu-migrate.mjs",
-    "test:education": "node --test tests/education*.test.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

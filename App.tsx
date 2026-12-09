@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Layout } from './components/Layout';
 import { SalesManager } from './components/SalesManager';
 import { Dashboard } from './components/Dashboard';
@@ -13,15 +13,15 @@ import { AIChat } from './components/AIChat';
 import { Elearning } from './components/Elearning';
 import { AdminLogPage } from './components/AdminLogPage';
 import { EinsteinHouseOS } from './components/EinsteinHouseOS';
-import { EducationContentManager } from './components/EducationContentManager';
-import { EducationLibrary } from './components/education/Library';
+import { WorkshopManager, WorkshopChange } from './components/workshop/WorkshopManager';
+import { educationActivitiesFromWorkshop } from './services/workshop/catalog';
 import { normalizeRDState } from './services/researchDevelopmentService';
 import { InteractiveDeviceManager } from './components/InteractiveDeviceManager';
 import { ReportManager } from './components/ReportManager';
 import { MakerCourseManager } from './components/MakerCourseManager';
 import { RD_STATE_KEYS } from './services/firebaseService';
 import { AppState, InventoryItem, Event, EventStatus, Transaction, TransactionType, ComboPackage, Employee, Quotation, EventStaffAllocation, EventStaffRegistration, EventExpense, EventAdvanceRequest, LogEntry, ChecklistDirection, ChecklistStatus, ChecklistSignature, EventChecklist, EventPreparationEntry, EventInventoryIncidentType, LearningAttempt, LearningProfile, AccessPermission, UserAccount, LearningTrack, InventoryReceipt, InventoryReceiptItem, ActiveSession, PayrollAdjustment, InventoryAuditSession, InventoryAuditItem, InventoryAuditBaseline, InventoryAuditScope, EducationActivity, EducationLessonLink, InteractiveDeviceProfile, HouseOperationInstance } from './types';
-import { MOCK_INVENTORY, MOCK_EVENTS, MOCK_TRANSACTIONS, MOCK_PACKAGES, MOCK_EMPLOYEES, MOCK_LEARNING_TRACKS, MOCK_CAREER_RANKS, DEFAULT_USER_ACCOUNTS, MOCK_INVENTORY_RECEIPTS, MOCK_EDUCATION_ACTIVITIES, MOCK_INTERACTIVE_DEVICES, MOCK_MAKER_ACADEMIC_YEARS, MOCK_MAKER_ANNOUNCEMENTS, MOCK_MAKER_ATTENDANCE, MOCK_MAKER_CERTIFICATES, MOCK_MAKER_CLASSES, MOCK_MAKER_CLASS_SESSIONS, MOCK_MAKER_ENROLLMENTS, MOCK_MAKER_PAYMENTS, MOCK_MAKER_PRODUCTS, MOCK_MAKER_STUDENTS } from './constants';
+import { MOCK_INVENTORY, MOCK_EVENTS, MOCK_TRANSACTIONS, MOCK_PACKAGES, MOCK_EMPLOYEES, MOCK_LEARNING_TRACKS, MOCK_CAREER_RANKS, DEFAULT_USER_ACCOUNTS, MOCK_INVENTORY_RECEIPTS, MOCK_INTERACTIVE_DEVICES, MOCK_MAKER_ACADEMIC_YEARS, MOCK_MAKER_ANNOUNCEMENTS, MOCK_MAKER_ATTENDANCE, MOCK_MAKER_CERTIFICATES, MOCK_MAKER_CLASSES, MOCK_MAKER_CLASS_SESSIONS, MOCK_MAKER_ENROLLMENTS, MOCK_MAKER_PAYMENTS, MOCK_MAKER_PRODUCTS, MOCK_MAKER_STUDENTS } from './constants';
 import { MessageSquare } from 'lucide-react';
 import { ensureCollectionModelInitialized, initializeAuth, loadCollectionState, subscribeToCollectionState, subscribeToSessions, setSessionOnline, setSessionOffline, syncCollectionStateDiff, saveLearningUserState, subscribeToLearningUserState, deleteLearningUserState, subscribeToLearningUsers } from './services/firebaseService';
 import { ensureInventoryBarcodes, ensureItemBarcode, findDuplicateBarcodeItem, findItemByBarcode, generateBarcode, normalizeBarcode } from './services/barcodeService';
@@ -294,7 +294,10 @@ const createInitialAppState = (): AppState => ({
   careerRanks: MOCK_CAREER_RANKS,
   userAccounts: DEFAULT_USER_ACCOUNTS,
   payrollAdjustments: [],
-  educationActivities: MOCK_EDUCATION_ACTIVITIES,
+  educationActivities: [],
+  workshopProducts: [],
+  workshopMaterials: [],
+  standardModules: [],
   interactiveDevices: MOCK_INTERACTIVE_DEVICES,
   ehRooms: [],
   makerStudents: MOCK_MAKER_STUDENTS,
@@ -447,7 +450,10 @@ const App: React.FC = () => {
       logs: normalizedLogs,
       userAccounts: normalizedAccounts,
       payrollAdjustments: state.payrollAdjustments || [],
-      educationActivities: state.educationActivities && state.educationActivities.length > 0 ? state.educationActivities : MOCK_EDUCATION_ACTIVITIES,
+      educationActivities: state.educationActivities || [],
+      workshopProducts: state.workshopProducts || [],
+      workshopMaterials: state.workshopMaterials || [],
+      standardModules: state.standardModules || [],
       interactiveDevices: (state.interactiveDevices && state.interactiveDevices.length > 0 ? state.interactiveDevices : MOCK_INTERACTIVE_DEVICES)
         .map(normalizeInteractiveDeviceAgendaCopy),
       ehRooms: Array.isArray(state.ehRooms) ? dedupeTextList(state.ehRooms) : extractEhRoomsFromEvents(state.events || []),
@@ -465,6 +471,11 @@ const App: React.FC = () => {
   };
 
   const currentUser = appState.userAccounts?.find(user => user.id === currentUserId) || null;
+  // Các module Sự kiện / Einstein House dùng sản phẩm xưởng chế tạo theo cấu trúc album – dự án.
+  const workshopEducationActivities = useMemo(
+    () => educationActivitiesFromWorkshop(appState.workshopProducts || [], appState.workshopMaterials || []),
+    [appState.workshopProducts, appState.workshopMaterials]
+  );
   const can = (permission: AccessPermission) => hasPermission(currentUser, permission);
   const isAdmin = currentUser?.role === 'ADMIN';
   const currentEmployeeId = currentUser
@@ -1044,9 +1055,16 @@ const App: React.FC = () => {
     addLog('Cập nhật nội dung Elearning (khóa học/bài/ câu hỏi)', 'SUCCESS');
   };
 
-  const handleUpdateEducationActivities = (activities: EducationActivity[]) => {
-    setAppState(prev => ({ ...prev, educationActivities: activities }));
-    addLog(`Cập nhật thư viện nội dung giáo dục (${activities.length} hoạt động)`, 'INFO');
+  const handleWorkshopChange = (change: WorkshopChange, logMessage: string) => {
+    setAppState(prev => ({
+      ...prev,
+      ...(change.workshopProducts ? { workshopProducts: change.workshopProducts } : {}),
+      ...(change.workshopMaterials ? { workshopMaterials: change.workshopMaterials } : {}),
+      ...(change.standardModules ? { standardModules: change.standardModules } : {}),
+      // Thư viện album cũ được thay bằng xưởng chế tạo: xóa khi nhập dữ liệu từ sheet.
+      ...(change.clearLegacyEducation ? { educationActivities: [] } : {})
+    }));
+    addLog(logMessage, 'INFO');
   };
 
   const handleUpdateInteractiveDevices = (devices: InteractiveDeviceProfile[]) => {
@@ -2772,7 +2790,7 @@ const App: React.FC = () => {
           employees={appState.employees}
           packages={appState.packages}
           sharedEhRooms={appState.ehRooms || []}
-          educationActivities={appState.educationActivities || []}
+          educationActivities={workshopEducationActivities}
           canEdit={false}
           liveOnly
           publicMode
@@ -2921,23 +2939,14 @@ const App: React.FC = () => {
         />
       )}
       {activeTab === 'education' && canViewEducation && (
-        (import.meta as any).env.VITE_EDUCATION_V2 === 'true' ? <EducationLibrary
-          accountId={currentUser?.id}
-          inventory={appState.inventory}
-          packages={appState.packages}
-          events={appState.events}
-          classes={appState.makerClasses}
-          learningTracks={appState.learningTracks}
-          onOpenLesson={handleOpenEducationLesson}
-        /> :
-        <EducationContentManager
-          activities={appState.educationActivities || []}
-          inventory={appState.inventory}
-          packages={appState.packages}
-          learningTracks={appState.learningTracks || []}
+        <WorkshopManager
+          products={appState.workshopProducts || []}
+          materials={appState.workshopMaterials || []}
+          modules={appState.standardModules || []}
+          legacyAlbumCount={(appState.educationActivities || []).length}
           canEdit={can('EDUCATION_EDIT')}
-          onUpdateActivities={guard('EDUCATION_EDIT', handleUpdateEducationActivities)}
-          onOpenLesson={handleOpenEducationLesson}
+          userName={currentUser?.name || 'Nhân sự'}
+          onChange={guard('EDUCATION_EDIT', handleWorkshopChange)}
         />
       )}
       {activeTab === 'interactiveDevices' && canViewInteractiveDevices && (
@@ -2987,7 +2996,7 @@ const App: React.FC = () => {
           quotations={appState.quotations}
           saleOrders={appState.saleOrders || []}
           sharedEhRooms={appState.ehRooms || []}
-          educationActivities={appState.educationActivities || []}
+          educationActivities={workshopEducationActivities}
           learningTracks={appState.learningTracks || []}
           currentUserId={currentUser?.id}
           currentUserName={currentUser?.name}

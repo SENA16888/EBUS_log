@@ -1,0 +1,342 @@
+{
+ "id": "MOD-01",
+ "code": "MOD-01",
+ "name": "Marble Run",
+ "subtitle": "Đường đua bi từ tính gắn bảng",
+ "version": "v0.2",
+ "stage": "Pilot nội bộ",
+ "statusNote": "Bản nội bộ v0.2 (01/12/2026), chưa nghiệm thu v1.0. Chưa có video MP4 đạt, dữ liệu pilot, quyết định ETS và xác nhận quyền thương mại (nguồn CAD BY-NC).",
+ "published": true,
+ "topic": "Lực và chuyển động",
+ "summary": "Trẻ dùng bộ 30 mảnh máng in 3D có nam châm, gắn lên bảng từ để dựng đường lăn cho viên bi đi từ START tới FINISH. Qua từng lượt thả, trẻ dự đoán, đổi một yếu tố, đo thời gian và giải thích vai trò của trọng lực, độ dốc, ma sát và va chạm.",
+ "drivingQuestion": "Làm thế nào để viên bi đi từ START đến FINISH chậm nhất có thể mà không dừng giữa chừng?",
+ "coverUrl": "",
+ "galleryUrls": [],
+ "folderUrl": "https://drive.google.com/drive/folders/1KJH1fWBKIkUeTGVFSV3cB5U6Wj7ruqWg",
+ "ageBands": [
+  {
+   "id": "kp",
+   "label": "6–8 tuổi",
+   "title": "Khám phá (MR-KP)",
+   "description": "Nối đường liên tục từ 6 máng trở lên, dự đoán bi đi đâu và nêu được một nguyên nhân bi về đích."
+  },
+  {
+   "id": "tt",
+   "label": "9–11 tuổi",
+   "title": "Thử thách (MR-TT)",
+   "description": "Có ít nhất một cua đổi chiều, thử phương án A/B, ghi thời gian ba lượt cho mỗi thiết kế."
+  },
+  {
+   "id": "tu",
+   "label": "12–14 tuổi",
+   "title": "Tối ưu (MR-TU)",
+   "description": "Giữ START/FINISH, tối đa 30 mảnh; đo lặp, vẽ sơ đồ đoạn nhanh/chậm và giải thích cải tiến."
+  }
+ ],
+ "facts": [
+  {
+   "id": "f1",
+   "label": "Mảnh máng / bộ",
+   "value": "30"
+  },
+  {
+   "id": "f2",
+   "label": "Mã linh kiện MR26",
+   "value": "16"
+  },
+  {
+   "id": "f3",
+   "label": "Bi Ø16 mm / bộ",
+   "value": "6"
+  },
+  {
+   "id": "f4",
+   "label": "Giáo án",
+   "value": "6 bài"
+  },
+  {
+   "id": "f5",
+   "label": "Thẻ hoạt động",
+   "value": "60"
+  },
+  {
+   "id": "f6",
+   "label": "Mô hình mẫu (Atlas)",
+   "value": "25"
+  }
+ ],
+ "team": [
+  {
+   "id": "t1",
+   "role": "Kỹ thuật",
+   "name": "Đạt"
+  },
+  {
+   "id": "t2",
+   "role": "Sư phạm",
+   "name": "Châm"
+  },
+  {
+   "id": "t3",
+   "role": "Điều phối thử",
+   "name": "Tâm"
+  },
+  {
+   "id": "t4",
+   "role": "Duyệt cuối",
+   "name": "Nhân"
+  }
+ ],
+ "safetyNotes": [
+  "Người lớn quản lý bi; mỗi lượt chỉ một trẻ thao tác và thả một viên bi.",
+  "Trẻ dưới 6 tuổi chỉ xem người lớn làm mẫu, không cầm bi hay mảnh nhỏ.",
+  "Máng nứt, cạnh sắc hoặc nam châm bong: dừng trạm, cách ly chi tiết, không sửa tại khu trẻ.",
+  "Nghi trẻ nuốt nam châm: đưa đi khám cấp cứu ngay, không chờ triệu chứng."
+ ],
+ "resources": [
+  {
+   "id": "r01",
+   "group": "Đọc đầu tiên",
+   "code": "RES-34",
+   "title": "Cẩm nang vận hành trọn gói",
+   "description": "21 trang: chọn quy mô, mặt bằng, setup cố định/di động, kịch bản 20 và 45 phút, an toàn, cấp phát, nghiệm thu.",
+   "url": "https://drive.google.com/file/d/1vY-KLVEdp5yFg723rH8NEmz4de2fm_Ui/view",
+   "kind": "PDF",
+   "audience": "PUBLIC",
+   "version": "v0.2"
+  },
+  {
+   "id": "r02",
+   "group": "Đọc đầu tiên",
+   "code": "RES-25",
+   "title": "Hướng dẫn triển khai Marble Run",
+   "description": "Bản điều phối 16 trang cho giáo viên mới; giữ để đối chiếu.",
+   "url": "https://drive.google.com/file/d/1ZFXNjp6gafLEVq0SDAS9xjVjcmRjRIm9/view",
+   "kind": "PDF",
+   "audience": "INTERNAL",
+   "version": "v0.1"
+  },
+  {
+   "id": "r03",
+   "group": "Hồ sơ gốc",
+   "code": "RES-07",
+   "title": "Hồ sơ mô-đun MOD-01",
+   "description": "Định danh, phạm vi, BOM, giá vốn dự toán, quyền sử dụng, tiến độ.",
+   "url": "https://docs.google.com/document/d/13zwsHZVYTSCOoE33_sRupUQRIQQCWZyzLefclpqcbeY/edit",
+   "kind": "DOC",
+   "audience": "INTERNAL",
+   "version": "v0.1"
+  },
+  {
+   "id": "r04",
+   "group": "Hồ sơ gốc",
+   "code": "BOM",
+   "title": "BOM, kiểm kê và giá vốn",
+   "description": "41 dòng định mức trọn gói, tab kiểm kê, giá khảo sát theo mã.",
+   "url": "https://docs.google.com/spreadsheets/d/11MQ2hmlwUIKC3db0I5plaaPs1EkEQcwa0kbfjd9WFnQ/edit",
+   "kind": "SHEET",
+   "audience": "INTERNAL",
+   "version": "v0.1"
+  },
+  {
+   "id": "r05",
+   "group": "Video hướng dẫn",
+   "code": "RES-08",
+   "title": "SOP kỹ thuật và kịch bản video HDSD",
+   "description": "Mạch quay 3–5 phút: tổng quan, lắp, thả, xử lý lỗi, thu dọn. Chưa có MP4 đạt.",
+   "url": "https://docs.google.com/document/d/1DBFHoDYd8droNNxYB9haPuNjWkaemWuplWGCReHQVks/edit",
+   "kind": "DOC",
+   "audience": "INTERNAL",
+   "version": "v0.1"
+  },
+  {
+   "id": "r06",
+   "group": "Kịch bản STEM",
+   "code": "RES-32",
+   "title": "Giáo án STEM – 6 bài dạy",
+   "description": "KP01–02, TT01–02, TU01–02; 30–45 phút; kịch bản theo phút, gợi ý 3 mức, rubric và giao thức đo.",
+   "url": "https://drive.google.com/file/d/1X0HAQIhBGvXdc1U1p4CwSv1BD-iHgvj1/view",
+   "kind": "PDF",
+   "audience": "PUBLIC",
+   "version": "v0.2"
+  },
+  {
+   "id": "r07",
+   "group": "Kịch bản STEM",
+   "code": "RES-33",
+   "title": "6 phiếu học tập A4",
+   "description": "Một phiếu cho mỗi bài, in một mặt.",
+   "url": "https://drive.google.com/file/d/1V48J6JTn6CWV7qNE_tt45CgnE8bXb2yN/view",
+   "kind": "PDF",
+   "audience": "PUBLIC",
+   "version": "v0.2"
+  },
+  {
+   "id": "r08",
+   "group": "Kịch bản STEM",
+   "code": "RES-21",
+   "title": "Bài giảng 41 slide",
+   "description": "Ba lộ trình độ tuổi, có ghi chú giáo viên và nguồn; chọn slide theo bài.",
+   "url": "https://docs.google.com/presentation/d/1-kllekw9awhUFon-2Qhp2pjzkRcDfGLElCOcpvgcbno/edit",
+   "kind": "SLIDE",
+   "audience": "PUBLIC",
+   "version": "v0.1"
+  },
+  {
+   "id": "r09",
+   "group": "Kịch bản STEM",
+   "code": "RES-19",
+   "title": "Kịch bản STEM và sổ tay khoa học",
+   "description": "13 trang: trọng lực, năng lượng, độ dốc, ma sát, kiểm soát biến, câu hỏi gợi mở, lỗi hiểu nhầm.",
+   "url": "https://docs.google.com/document/d/1XjZO4toHGEZzjxHXEeOX_lx415kR6oT93gr320MZeAI/edit",
+   "kind": "DOC",
+   "audience": "PUBLIC",
+   "version": "v0.1"
+  },
+  {
+   "id": "r10",
+   "group": "Kịch bản STEM",
+   "code": "RES-20",
+   "title": "7 hình minh họa nguyên lý",
+   "description": "Sơ đồ tự dựng MR-V01–V07, không phải kết quả thực nghiệm.",
+   "url": "https://drive.google.com/file/d/1buV_OIVMrBuT-ZqGa2WAI0-W0qpakHm4/view",
+   "kind": "ZIP",
+   "audience": "PUBLIC",
+   "version": "v0.1"
+  },
+  {
+   "id": "r11",
+   "group": "Thẻ hoạt động",
+   "code": "RES-28",
+   "title": "60 thẻ học sinh A6",
+   "description": "12 thẻ lõi (trang 1–3) và 48 thẻ mở rộng; in một mặt ở tỉ lệ 100%.",
+   "url": "https://drive.google.com/file/d/1lwiZOE0HXMUHp2qxfEVDPDessBGJJaEI/view",
+   "kind": "PDF",
+   "audience": "PUBLIC",
+   "version": "v0.2"
+  },
+  {
+   "id": "r12",
+   "group": "Thẻ hoạt động",
+   "code": "RES-29",
+   "title": "60 phiếu gợi ý cho giáo viên",
+   "description": "180 gợi ý và lời giải theo mã thẻ; giáo viên giữ riêng.",
+   "url": "https://drive.google.com/file/d/1faYx6Q2hyrVKiPZ260A7XmLAINklBzgS/view",
+   "kind": "PDF",
+   "audience": "INTERNAL",
+   "version": "v0.2"
+  },
+  {
+   "id": "r13",
+   "group": "Thẻ hoạt động",
+   "code": "RES-30",
+   "title": "Ngân hàng thẻ, gợi ý và liên kết Atlas",
+   "description": "Bảng biên tập 60 thẻ, nguồn và log pilot.",
+   "url": "https://docs.google.com/spreadsheets/d/1pjeMt0quxQRnlAfxUORD4as0i0161L6jtbU4uUh3mm0/edit",
+   "kind": "SHEET",
+   "audience": "INTERNAL",
+   "version": "v0.2"
+  },
+  {
+   "id": "r14",
+   "group": "Atlas mô hình mẫu",
+   "code": "RES-26",
+   "title": "Atlas 25 mô hình Marble Run",
+   "description": "28 cấu hình, 12 mẫu ưu tiên pilot; sơ đồ bố trí từ hình học file chuẩn 2026.",
+   "url": "https://drive.google.com/file/d/1ClQGN3hPT5vgYlsBAfSI5XT9AGc1PzA5/view",
+   "kind": "PDF",
+   "audience": "PUBLIC",
+   "version": "v0.1"
+  },
+  {
+   "id": "r15",
+   "group": "Atlas mô hình mẫu",
+   "code": "RES-27",
+   "title": "Ảnh PNG Atlas và log pilot",
+   "description": "Thư viện ảnh từng mô hình kèm dữ liệu pilot.",
+   "url": "https://drive.google.com/file/d/1yBJxfnF7UsNhrd2e1S7VovkEk5dXzYX0/view",
+   "kind": "ZIP",
+   "audience": "INTERNAL",
+   "version": "v0.1"
+  },
+  {
+   "id": "r16",
+   "group": "Ấn phẩm và bàn giao",
+   "code": "RES-38",
+   "title": "Bộ ấn phẩm Marble Run (21 mã, 28 trang)",
+   "description": "Poster, hướng dẫn nhanh, nội quy, cảnh báo, nhãn START/FINISH, sổ tay A5, nhãn hộp.",
+   "url": "https://drive.google.com/file/d/1gYr_vPGx2Sr7vtPbkskU0ILcGJhW7aCw/view",
+   "kind": "PDF",
+   "audience": "PUBLIC",
+   "version": "v0.2"
+  },
+  {
+   "id": "r17",
+   "group": "Ấn phẩm và bàn giao",
+   "code": "RES-37",
+   "title": "File in riêng và SVG chỉnh sửa",
+   "description": "PDF đúng khổ từng ấn phẩm, SVG và sổ tay A5 8 trang.",
+   "url": "https://drive.google.com/file/d/1hWezgjEfVSXu_2VVsHxwEm5MpNQEzBcS/view",
+   "kind": "ZIP",
+   "audience": "PUBLIC",
+   "version": "v0.2"
+  },
+  {
+   "id": "r18",
+   "group": "Ấn phẩm và bàn giao",
+   "code": "RES-36",
+   "title": "Nhật ký học tập 6 bài",
+   "description": "1 tờ A4 hai mặt cho mỗi học sinh.",
+   "url": "https://drive.google.com/file/d/14XzasWQy-unQDdBrZu4djMCewlwkmsdd/view",
+   "kind": "PDF",
+   "audience": "PUBLIC",
+   "version": "v0.2"
+  },
+  {
+   "id": "r19",
+   "group": "Ấn phẩm và bàn giao",
+   "code": "RES-35",
+   "title": "Hồ sơ bàn giao BG-01–06",
+   "description": "Phạm vi, kiểm đếm 30 mảnh và 6 bi, phụ kiện, quyền truy cập số, ký nghiệm thu.",
+   "url": "https://drive.google.com/file/d/1CxhysoWdzHzKqU72P3gYgVsqA_fa_p8A/view",
+   "kind": "PDF",
+   "audience": "INTERNAL",
+   "version": "v0.2"
+  },
+  {
+   "id": "r20",
+   "group": "Bản vẽ sản xuất",
+   "code": "RES-16",
+   "title": "Danh mục trực quan 30 mảnh",
+   "description": "16 mã MR26, ảnh và kích thước từng chi tiết.",
+   "url": "https://drive.google.com/file/d/1FmwAO3g6Y39ZiCqajc0L63BnMoKEPNpG/view",
+   "kind": "PDF",
+   "audience": "INTERNAL",
+   "version": "v0.1"
+  },
+  {
+   "id": "r21",
+   "group": "Bản vẽ sản xuất",
+   "code": "3MF",
+   "title": "File in 3D chuẩn 2026 (tối giản)",
+   "description": "30 đối tượng, 3 plate, Bambu Lab A1 Mini. Nguồn waveman/MakerWorld, giấy phép BY-NC – không công khai.",
+   "url": "https://drive.google.com/file/d/1NhpvjMNn5d3NKX-25js2siOC5gEkVJ4g/view",
+   "kind": "MODEL",
+   "audience": "INTERNAL",
+   "version": "2026"
+  },
+  {
+   "id": "r22",
+   "group": "Ảnh thực tế",
+   "code": "RES-11",
+   "title": "Thư mục ảnh thực tế",
+   "description": "Ảnh bảng và ảnh có trẻ tham gia (29/10–08/11/2026); kiểm quyền trước khi chia sẻ.",
+   "url": "https://drive.google.com/drive/folders/1C7CoguboN55jIJIYyaEctqD4E6P8J13J",
+   "kind": "FOLDER",
+   "audience": "INTERNAL",
+   "version": ""
+  }
+ ],
+ "internalNote": "Thiếu xác minh bi/vật liệu từ tính, giá mua, số bộ/mặt và tồn kho, nguồn mua, quyền BY-NC, QC, clip, 2+2 ảnh, thử chéo, ETS và nghiệm thu (Chỉ mục kho 20 module, 30/11/2026). Ảnh bìa dùng ảnh bảng không có trẻ. Ảnh bìa/ảnh minh họa để trống: chọn ảnh bảng KHÔNG có trẻ trong thư mục 05_Anh_Thuc_Te (6 ảnh 29/10–08/11/2026) trước khi phát hành.",
+ "createdAt": "2026-11-30T00:00:00.000Z"
+}
