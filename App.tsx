@@ -21,7 +21,7 @@ import { ReportManager } from './components/ReportManager';
 import { MakerCourseManager } from './components/MakerCourseManager';
 import { RD_STATE_KEYS } from './services/firebaseService';
 import { AppState, InventoryItem, Event, EventStatus, Transaction, TransactionType, ComboPackage, Employee, Quotation, EventStaffAllocation, EventStaffRegistration, EventExpense, EventAdvanceRequest, LogEntry, ChecklistDirection, ChecklistStatus, ChecklistSignature, EventChecklist, EventPreparationEntry, EventInventoryIncidentType, LearningAttempt, LearningProfile, AccessPermission, UserAccount, LearningTrack, InventoryReceipt, InventoryReceiptItem, ActiveSession, PayrollAdjustment, InventoryAuditSession, InventoryAuditItem, InventoryAuditBaseline, InventoryAuditScope, EducationActivity, EducationLessonLink, InteractiveDeviceProfile, HouseOperationInstance } from './types';
-import { MOCK_INVENTORY, MOCK_EVENTS, MOCK_TRANSACTIONS, MOCK_PACKAGES, MOCK_EMPLOYEES, MOCK_LEARNING_TRACKS, MOCK_CAREER_RANKS, DEFAULT_USER_ACCOUNTS, MOCK_INVENTORY_RECEIPTS, MOCK_INTERACTIVE_DEVICES, MOCK_MAKER_ACADEMIC_YEARS, MOCK_MAKER_ANNOUNCEMENTS, MOCK_MAKER_ATTENDANCE, MOCK_MAKER_CERTIFICATES, MOCK_MAKER_CLASSES, MOCK_MAKER_CLASS_SESSIONS, MOCK_MAKER_ENROLLMENTS, MOCK_MAKER_PAYMENTS, MOCK_MAKER_PRODUCTS, MOCK_MAKER_STUDENTS } from './constants';
+import { MOCK_INVENTORY, MOCK_EVENTS, MOCK_TRANSACTIONS, MOCK_PACKAGES, MOCK_EMPLOYEES, MOCK_LEARNING_TRACKS, MOCK_CAREER_RANKS, DEFAULT_USER_ACCOUNTS, DEV_ADMIN_ACCOUNT, MOCK_INVENTORY_RECEIPTS, MOCK_INTERACTIVE_DEVICES, MOCK_MAKER_ACADEMIC_YEARS, MOCK_MAKER_ANNOUNCEMENTS, MOCK_MAKER_ATTENDANCE, MOCK_MAKER_CERTIFICATES, MOCK_MAKER_CLASSES, MOCK_MAKER_CLASS_SESSIONS, MOCK_MAKER_ENROLLMENTS, MOCK_MAKER_PAYMENTS, MOCK_MAKER_PRODUCTS, MOCK_MAKER_STUDENTS } from './constants';
 import { MessageSquare } from 'lucide-react';
 import { ensureCollectionModelInitialized, initializeAuth, loadCollectionState, subscribeToCollectionState, subscribeToSessions, setSessionOnline, setSessionOffline, syncCollectionStateDiff, saveLearningUserState, subscribeToLearningUserState, deleteLearningUserState, subscribeToLearningUsers } from './services/firebaseService';
 import { ensureInventoryBarcodes, ensureItemBarcode, findDuplicateBarcodeItem, findItemByBarcode, generateBarcode, normalizeBarcode } from './services/barcodeService';
@@ -272,6 +272,8 @@ const buildAgendaMigrationBaseline = (normalizedState: AppState, rawState: Parti
 
 const stripLearningUserData = (state: AppState): AppState => ({
   ...state,
+  // Tài khoản admin máy dev không bao giờ được lưu lên Firebase hay bộ nhớ trình duyệt.
+  userAccounts: (state.userAccounts || []).filter(acc => acc.id !== DEV_ADMIN_ACCOUNT.id),
   learningProfiles: [],
   learningAttempts: []
 });
@@ -387,7 +389,10 @@ const App: React.FC = () => {
   const persistDebounceRef = useRef<number | undefined>(undefined);
 
   const withDefaults = (state: AppState): AppState => {
-    const baseAccounts = state.userAccounts && state.userAccounts.length > 0 ? state.userAccounts : DEFAULT_USER_ACCOUNTS;
+    const storedAccounts = state.userAccounts && state.userAccounts.length > 0 ? state.userAccounts : DEFAULT_USER_ACCOUNTS;
+    const baseAccounts = (import.meta as any).env?.DEV && !storedAccounts.some(acc => acc.id === DEV_ADMIN_ACCOUNT.id)
+      ? [...storedAccounts, DEV_ADMIN_ACCOUNT]
+      : storedAccounts;
     const normalizedAccounts = baseAccounts.map(acc => {
       const role = acc.role || 'STAFF';
       return {

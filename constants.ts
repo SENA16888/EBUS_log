@@ -447,6 +447,17 @@ export const DEFAULT_USER_ACCOUNTS: UserAccount[] = [
   }
 ];
 
+// Tài khoản admin chỉ dùng khi chạy `npm run dev` trên máy; bản build phát hành không thêm tài khoản này.
+export const DEV_ADMIN_ACCOUNT: UserAccount = {
+  id: 'user-dev-admin',
+  name: 'Admin thử (máy dev)',
+  phone: '0000',
+  role: 'ADMIN',
+  permissions: getDefaultPermissionsForRole('ADMIN'),
+  isActive: true,
+  createdAt: new Date().toISOString()
+};
+
 export const MOCK_LEARNING_TRACKS: LearningTrack[] = [
   {
     id: 'lt-operations',
