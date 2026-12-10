@@ -1,6 +1,6 @@
 import { AccessPermission, AccessRole, UserAccount } from '../types';
 
-export const ACCESS_PERMISSION_VERSION = 7;
+export const ACCESS_PERMISSION_VERSION = 8;
 
 export const ACCESS_PERMISSION_GROUPS: { group: string; items: { key: AccessPermission; label: string }[] }[] = [
   {
@@ -105,6 +105,13 @@ export const ACCESS_PERMISSION_GROUPS: { group: string; items: { key: AccessPerm
     ]
   },
   {
+    group: 'Website einsteinbus.vn',
+    items: [
+      { key: 'WEBSITE_VIEW', label: 'Xem nội dung website (Hành trình)' },
+      { key: 'WEBSITE_EDIT', label: 'Thêm/sửa/ẩn nội dung đăng lên website' }
+    ]
+  },
+  {
     group: 'He thong',
     items: [
       { key: 'LOGS_VIEW', label: 'Xem nhat ky he thong' },
@@ -145,7 +152,8 @@ const MODULE_VIEW_DEPENDENCIES: { view: AccessPermission; related: AccessPermiss
   { view: 'ELEARNING_VIEW', related: ['ELEARNING_EDIT'] },
   { view: 'EDUCATION_VIEW', related: ['EDUCATION_EDIT'] },
   { view: 'INTERACTIVE_DEVICES_VIEW', related: ['INTERACTIVE_DEVICES_EDIT'] },
-  { view: 'RND_VIEW', related: ['RND_EDIT', 'RND_APPROVE', 'RND_ARCHIVE'] }
+  { view: 'RND_VIEW', related: ['RND_EDIT', 'RND_APPROVE', 'RND_ARCHIVE'] },
+  { view: 'WEBSITE_VIEW', related: ['WEBSITE_EDIT'] }
 ];
 
 export const normalizePhone = (value: string) => value.replace(/[^0-9]/g, '');
@@ -196,6 +204,11 @@ export const normalizePermissionsForRole = (
     nextPermissions.add('PRINTING3D_VIEW');
     nextPermissions.add('PRINTING3D_EDIT');
     nextPermissions.add('PRINTING3D_RESET');
+  }
+
+  if ((permissionsVersion ?? 0) < 8 && role === 'MANAGER') {
+    nextPermissions.add('WEBSITE_VIEW');
+    nextPermissions.add('WEBSITE_EDIT');
   }
 
   MODULE_VIEW_DEPENDENCIES.forEach(({ view, related }) => {

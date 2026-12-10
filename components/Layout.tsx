@@ -2,14 +2,14 @@
 import React from 'react';
 import { 
   LayoutDashboard, Package, CalendarDays, 
-  Settings, Layers, Users, FileText, BookOpen, ShoppingBag, LucideIcon, GraduationCap, LogOut, ClipboardList, ScanBarcode, LibraryBig, RadioTower, ChartNoAxesCombined, Cuboid
+  Settings, Layers, Users, FileText, BookOpen, ShoppingBag, LucideIcon, GraduationCap, LogOut, ClipboardList, ScanBarcode, LibraryBig, RadioTower, ChartNoAxesCombined, Cuboid, Globe
 } from 'lucide-react';
 import { ActivityLog } from './ActivityLog';
 import { LogEntry, UserAccount } from '../types';
 
 interface LayoutProps {
   children: React.ReactNode;
-  activeTab: 'dashboard' | 'reports' | 'courses' | 'printing3d' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'logs';
+  activeTab: 'dashboard' | 'reports' | 'courses' | 'printing3d' | 'inventory' | 'stocktake' | 'events' | 'education' | 'interactiveDevices' | 'packages' | 'employees' | 'quotations' | 'sales' | 'elearning' | 'website' | 'logs';
   onTabChange: (tab: LayoutProps['activeTab']) => void;
   logs: LogEntry[];
   currentUser?: UserAccount | null;
@@ -19,6 +19,7 @@ interface LayoutProps {
   canViewReports?: boolean;
   canViewCourses?: boolean;
   canViewPrinting3d?: boolean;
+  canViewWebsite?: boolean;
   canViewInventory?: boolean;
   canViewStocktake?: boolean;
   canViewPackages?: boolean;
@@ -45,6 +46,7 @@ export const Layout: React.FC<LayoutProps> = ({
   canViewReports = true,
   canViewCourses = true,
   canViewPrinting3d = false,
+  canViewWebsite = false,
   canViewInventory = true,
   canViewStocktake = true,
   canViewPackages = true,
@@ -72,7 +74,8 @@ export const Layout: React.FC<LayoutProps> = ({
     { key: 'education', label: 'Nội dung GD', icon: LibraryBig },
     { key: 'interactiveDevices', label: 'Thiết bị tương tác', icon: RadioTower },
     { key: 'employees', label: 'Nhân sự', icon: Users },
-    { key: 'elearning', label: 'Elearning', icon: GraduationCap }
+    { key: 'elearning', label: 'Elearning', icon: GraduationCap },
+    { key: 'website', label: 'Website', icon: Globe }
   ];
   const tabs = availableTabs.filter(tab =>
     (tab.key !== 'courses' || canViewCourses) &&
@@ -88,7 +91,8 @@ export const Layout: React.FC<LayoutProps> = ({
     (tab.key !== 'education' || canViewEducation) &&
     (tab.key !== 'interactiveDevices' || canViewInteractiveDevices) &&
     (tab.key !== 'elearning' || canViewElearning) &&
-    (tab.key !== 'employees' || canViewEmployees)
+    (tab.key !== 'employees' || canViewEmployees) &&
+    (tab.key !== 'website' || canViewWebsite)
   );
   if (canViewLogs) {
     tabs.push({ key: 'logs', label: 'Nhật ký', icon: ClipboardList });

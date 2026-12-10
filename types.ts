@@ -759,6 +759,8 @@ export type AccessPermission =
   | 'RND_EDIT'
   | 'RND_APPROVE'
   | 'RND_ARCHIVE'
+  | 'WEBSITE_VIEW'
+  | 'WEBSITE_EDIT'
   | 'LOGS_VIEW'
   | 'ACCESS_MANAGE';
 
@@ -1512,4 +1514,23 @@ export interface AppState {
   rdProjects?: RDProject[];
   rdTasks?: RDTask[];
   rdUpdates?: RDUpdate[];
+}
+
+// ── Website einsteinbus.vn ──
+// Public record read by the static website. Only allowlisted fields; never client, pricing or staff data.
+export type WebJourneyCategory = 'school' | 'residential' | 'community';
+
+export interface WebJourney {
+  id: string;
+  title: string;
+  category: WebJourneyCategory;
+  description: string;
+  locationLabel: string;
+  startDate: string; // YYYY-MM-DD, '' when unknown (legacy entries)
+  endDate: string;   // YYYY-MM-DD, '' = same day as startDate
+  coverImageUrl: string;
+  albumUrl: string;
+  published: boolean;
+  eventId?: string;
+  updatedAt: string;
 }
