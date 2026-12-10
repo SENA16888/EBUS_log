@@ -423,7 +423,7 @@ export const WorkshopPublicPage: React.FC = () => {
   return (
     <div className="flex min-h-screen items-center justify-center p-6 text-center" style={{ ...matGrid, ...body }}>
       <p className="max-w-md text-lg text-white">
-        {state.error ? `Không tải được thư viện: ${state.error}. Kiểm tra kết nối rồi tải lại trang.`
+        {state.error ? `Không tải được thư viện: ${state.error.replace(/[.\s]+$/, "")}. Tải lại trang để thử lại.`
           : state.catalog === null ? 'Thư viện chưa được phát hành. Quay lại sau nhé.' : 'Đang mở thư viện…'}
       </p>
     </div>

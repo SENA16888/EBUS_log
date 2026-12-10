@@ -2,8 +2,9 @@ import { doc, getDocFromServer, setDoc } from 'firebase/firestore';
 import { db, initializeAuth } from '../firebaseService';
 import type { WorkshopPublicCatalog } from './catalog';
 
-// Bản công khai là một document đã lọc. Trang web công khai chỉ đọc document này,
-// không đăng nhập và không đọc collection nội bộ. Rules cần: read cho mọi người, write cho nhân sự.
+// Bản công khai là một document đã lọc. Trang web công khai chỉ đọc document này và
+// không đọc collection nội bộ. Trang đăng nhập ẩn danh trước khi đọc, vì rules hiện chỉ cho
+// người đã đăng nhập đọc; máy mới chưa có phiên ẩn danh sẽ bị "Missing or insufficient permissions".
 export const WORKSHOP_PUBLIC_DOC = ['workshopPublic', 'catalog'] as const;
 const MAX_BYTES = 900_000;
 
@@ -17,6 +18,7 @@ export async function publishWorkshopCatalog(catalog: WorkshopPublicCatalog, pub
 }
 
 export async function loadPublicWorkshopCatalog(): Promise<WorkshopPublicCatalog | null> {
+  await initializeAuth();
   const snap = await getDocFromServer(doc(db, ...WORKSHOP_PUBLIC_DOC));
   return snap.exists() ? (snap.data() as WorkshopPublicCatalog) : null;
 }
