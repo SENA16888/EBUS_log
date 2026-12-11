@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Employee, UserAccount, AccessRole, AccessPermission } from '../types';
 import { ACCESS_PERMISSION_GROUPS, ACCESS_PERMISSION_VERSION, getDefaultPermissionsForRole, normalizePhone } from '../services/accessControl';
-import { X, ShieldCheck, UserPlus, Trash2, RefreshCw, ListChecks, Search } from 'lucide-react';
+import { isValidEmail, normalizeEmail } from '../services/staffAccess';
+import { X, ShieldCheck, UserPlus, Trash2, RefreshCw, ListChecks, Search, Mail } from 'lucide-react';
 
 interface AccessManagerProps {
   isOpen: boolean;
@@ -11,7 +12,46 @@ interface AccessManagerProps {
   onClose: () => void;
   onUpsertAccount: (account: UserAccount) => void;
   onDeleteAccount: (accountId: string) => void;
+  /** Problems syncing Google sign-in access (duplicate emails, admin-only entries). */
+  notice?: string;
 }
+
+/** Google sign-in email of one account; saved when the field loses focus. */
+const AccountEmailField: React.FC<{ account: UserAccount; accounts: UserAccount[]; onSave: (email: string | undefined) => void }> = ({ account, accounts, onSave }) => {
+  const [value, setValue] = useState(account.email || '');
+  const [error, setError] = useState('');
+  React.useEffect(() => { setValue(account.email || ''); setError(''); }, [account.email]);
+  const commit = () => {
+    const email = normalizeEmail(value);
+    if (email === (account.email || '')) { setValue(email); setError(''); return; }
+    if (email && !isValidEmail(email)) { setError('Email không hợp lệ'); return; }
+    if (email && accounts.some(other => other.id !== account.id && normalizeEmail(other.email) === email)) {
+      setError('Email đã gắn với tài khoản khác');
+      return;
+    }
+    setError('');
+    setValue(email);
+    onSave(email || undefined);
+  };
+  return (
+    <div className="mt-1">
+      <label className="flex items-center gap-1.5 text-xs text-slate-500">
+        <Mail size={12} className="shrink-0" />
+        <input
+          type="email"
+          value={value}
+          placeholder="Email Google để đăng nhập"
+          onChange={e => setValue(e.target.value)}
+          onBlur={commit}
+          onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+          className={`w-60 border rounded-md px-2 py-1 text-xs ${error ? 'border-red-300' : 'border-slate-200'}`}
+          aria-label={`Email đăng nhập của ${account.name}`}
+        />
+      </label>
+      {error && <p className="text-[11px] text-red-600 mt-0.5">{error}</p>}
+    </div>
+  );
+};
 
 const ROLE_LABELS: Record<AccessRole, string> = {
   ADMIN: 'ADMIN',
@@ -34,11 +74,13 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
   currentUserId,
   onClose,
   onUpsertAccount,
-  onDeleteAccount
+  onDeleteAccount,
+  notice
 }) => {
   const [newAccount, setNewAccount] = useState({
     name: '',
     phone: '',
+    email: '',
     role: 'STAFF' as AccessRole,
     linkedEmployeeId: ''
   });
@@ -55,7 +97,7 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
     return sortedAccounts.filter(account => {
       const name = account.name.toLowerCase();
       const phone = normalizePhone(account.phone);
-      return name.includes(keyword) || (phoneKeyword && phone.includes(phoneKeyword));
+      return name.includes(keyword) || (account.email || '').includes(keyword) || (phoneKeyword && phone.includes(phoneKeyword));
     });
   }, [accountSearch, sortedAccounts]);
   const sortedEmployees = useMemo(() => [...employees].sort((a, b) => a.name.localeCompare(b.name)), [employees]);
@@ -81,10 +123,20 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
       alert('So dien thoai da ton tai.');
       return;
     }
+    const email = normalizeEmail(newAccount.email);
+    if (email && !isValidEmail(email)) {
+      alert('Email không hợp lệ.');
+      return;
+    }
+    if (email && accounts.some(acc => normalizeEmail(acc.email) === email)) {
+      alert('Email đã gắn với tài khoản khác.');
+      return;
+    }
     const account: UserAccount = {
       id: `user-${Date.now()}`,
       name,
       phone: newAccount.phone.trim(),
+      email: email || undefined,
       role: newAccount.role,
       permissions: getDefaultPermissionsForRole(newAccount.role),
       permissionsVersion: ACCESS_PERMISSION_VERSION,
@@ -93,7 +145,7 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
       createdAt: new Date().toISOString()
     };
     onUpsertAccount(account);
-    setNewAccount({ name: '', phone: '', role: 'STAFF', linkedEmployeeId: '' });
+    setNewAccount({ name: '', phone: '', email: '', role: 'STAFF', linkedEmployeeId: '' });
   };
 
   const updateAccount = (account: UserAccount, patch: Partial<UserAccount>) => {
@@ -179,6 +231,13 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
                 onChange={e => setNewAccount(prev => ({ ...prev, phone: e.target.value }))}
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"
               />
+              <input
+                type="email"
+                placeholder="Email Google để đăng nhập"
+                value={newAccount.email}
+                onChange={e => setNewAccount(prev => ({ ...prev, email: e.target.value }))}
+                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"
+              />
               <select
                 value={newAccount.role}
                 onChange={e => setNewAccount(prev => ({ ...prev, role: e.target.value as AccessRole }))}
@@ -262,7 +321,7 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Tim theo ten hoac so dien thoai"
+                  placeholder="Tìm theo tên, số điện thoại hoặc email"
                   value={accountSearch}
                   onChange={e => setAccountSearch(e.target.value)}
                   className="w-full border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
@@ -270,7 +329,11 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
               </div>
               <div className="mt-2 text-xs text-slate-500">
                 Dang hien thi <strong>{filteredAccounts.length}</strong>/{sortedAccounts.length} tai khoan.
+                {' '}Đã có email Google: <strong>{sortedAccounts.filter(account => isValidEmail(account.email)).length}</strong>/{sortedAccounts.length}.
               </div>
+              {notice && (
+                <div className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2" role="status">{notice}</div>
+              )}
             </div>
 
             {filteredAccounts.length === 0 ? (
@@ -288,6 +351,9 @@ export const AccessManager: React.FC<AccessManagerProps> = ({
                       )}
                     </div>
                     <p className="text-xs text-slate-500">{account.phone}</p>
+                    {account.id !== 'user-dev-admin' && (
+                      <AccountEmailField account={account} accounts={accounts} onSave={email => updateAccount(account, { email })} />
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <select

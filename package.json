@@ -12,7 +12,8 @@
     "test:printing3d": "node --test tests/printing3d*.test.mjs",
     "test:printing3d:browser": "node tests/printing3d-browser.mjs",
     "test:pricing": "node --test tests/pricingEngine.test.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:rules": "node scripts/test-rules.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.33.0",

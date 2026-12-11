@@ -766,6 +766,8 @@ export interface UserAccount {
   id: string;
   name: string;
   phone: string;
+  /** Google account email used to sign in (Phase 1B). Lower-case. */
+  email?: string;
   role: AccessRole;
   permissions: AccessPermission[];
   permissionsVersion?: number;

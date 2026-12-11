@@ -23,6 +23,10 @@ import { RD_STATE_KEYS } from './services/firebaseService';
 import { AppState, InventoryItem, Event, EventStatus, Transaction, TransactionType, ComboPackage, Employee, Quotation, EventStaffAllocation, EventStaffRegistration, EventExpense, EventAdvanceRequest, LogEntry, ChecklistDirection, ChecklistStatus, ChecklistSignature, EventChecklist, EventPreparationEntry, EventInventoryIncidentType, LearningAttempt, LearningProfile, AccessPermission, UserAccount, LearningTrack, InventoryReceipt, InventoryReceiptItem, ActiveSession, PayrollAdjustment, InventoryAuditSession, InventoryAuditItem, InventoryAuditBaseline, InventoryAuditScope, EducationActivity, EducationLessonLink, InteractiveDeviceProfile, HouseOperationInstance } from './types';
 import { MOCK_INVENTORY, MOCK_EVENTS, MOCK_TRANSACTIONS, MOCK_PACKAGES, MOCK_EMPLOYEES, MOCK_LEARNING_TRACKS, MOCK_CAREER_RANKS, DEFAULT_USER_ACCOUNTS, DEV_ADMIN_ACCOUNT, MOCK_INVENTORY_RECEIPTS, MOCK_INTERACTIVE_DEVICES, MOCK_MAKER_ACADEMIC_YEARS, MOCK_MAKER_ANNOUNCEMENTS, MOCK_MAKER_ATTENDANCE, MOCK_MAKER_CERTIFICATES, MOCK_MAKER_CLASSES, MOCK_MAKER_CLASS_SESSIONS, MOCK_MAKER_ENROLLMENTS, MOCK_MAKER_PAYMENTS, MOCK_MAKER_PRODUCTS, MOCK_MAKER_STUDENTS } from './constants';
 import { MessageSquare } from 'lucide-react';
+import { applyStaffAccessPlan, GOOGLE_SIGN_IN_ERRORS, loadStaffAccessDocs, signInStaffWithGoogle, signOutStaff, watchStaffSession } from './services/staffAuth';
+import { planStaffAccessSync, type StaffAccessDoc, type StaffSessionState } from './services/staffAccess';
+import { buildPublicLiveSnapshot, encodePublicLive, eventsToPublish, type PublicLiveSnapshot } from './services/publicLive';
+import { loadPublicLive, publishPublicLive } from './services/publicLivePersistence';
 import { ensureCollectionModelInitialized, initializeAuth, loadCollectionState, subscribeToCollectionState, subscribeToSessions, setSessionOnline, setSessionOffline, syncCollectionStateDiff, saveLearningUserState, subscribeToLearningUserState, deleteLearningUserState, subscribeToLearningUsers } from './services/firebaseService';
 import { ensureInventoryBarcodes, ensureItemBarcode, findDuplicateBarcodeItem, findItemByBarcode, generateBarcode, normalizeBarcode } from './services/barcodeService';
 import { normalizeChecklist } from './services/checklistService';
@@ -351,6 +355,12 @@ const buildLearningProfileForUser = (
   };
 };
 
+const APP_ENV = ((import.meta as any).env || {}) as Record<string, string | boolean | undefined>;
+const IS_DEV_BUILD = Boolean(APP_ENV.DEV);
+// Phase 1B: phone login stays available during the switch to Google. Turn it off with
+// VITE_LEGACY_PHONE_LOGIN=false at the same time as publishing firestore.rules.
+const PHONE_LOGIN_ENABLED = IS_DEV_BUILD || APP_ENV.VITE_LEGACY_PHONE_LOGIN !== 'false';
+
 const App: React.FC = () => {
   console.log('App is rendering');
   console.log('localStorage available:', typeof localStorage !== 'undefined');
@@ -378,6 +388,15 @@ const App: React.FC = () => {
     ? new URLSearchParams(window.location.search).get('ehProgram') || ''
     : '';
   const isPublicLiveMode = !!publicLiveEventId;
+  const [staffSession, setStaffSession] = useState<StaffSessionState>({ status: 'checking' });
+  const [googleError, setGoogleError] = useState('');
+  const [staffAccessNotice, setStaffAccessNotice] = useState('');
+  const staffAccessDocsRef = useRef<StaffAccessDoc[] | null>(null);
+  // Internal data is fetched only once the reader is allowed to see it. The public LIVE page
+  // reads its own published copy instead (publicLive/{eventId}).
+  const dataAccessReady = !isPublicLiveMode && (PHONE_LOGIN_ENABLED || staffSession.status === 'ready');
+  const [publicLiveActivities, setPublicLiveActivities] = useState<PublicLiveSnapshot['educationActivities'] | null>(null);
+  const publishedLiveRef = useRef<Map<string, string>>(new Map());
   const isApplyingRemoteRef = useRef(false);
   const lastPersistedStateRef = useRef<AppState>(stripLearningUserData(createInitialAppState()));
   const lastConflictNoticeRef = useRef<string>('');
@@ -555,6 +574,7 @@ const App: React.FC = () => {
   }, [currentUser?.id, currentUser?.name, currentUser?.linkedEmployeeId, appState.employees]);
 
   useEffect(() => {
+    if (!dataAccessReady) return;
     let unsubscribe: (() => void) | undefined;
 
     const startLearningUsersSync = async () => {
@@ -601,7 +621,7 @@ const App: React.FC = () => {
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [dataAccessReady]);
 
   useEffect(() => {
     const tabAccessMap: Record<AppTab, boolean> = {
@@ -663,11 +683,33 @@ const App: React.FC = () => {
   // Dữ liệu vận hành chỉ tải một lần khi mở app để tránh snapshot realtime cũ ghi đè thao tác đang nhập.
   // Elearning vẫn có realtime riêng theo user ở các effect phía trên.
   useEffect(() => {
+    if (!dataAccessReady && !isPublicLiveMode) return;
     let cancelled = false;
 
     const loadData = async () => {
       try {
         setIsLoading(true);
+        if (isPublicLiveMode) {
+          const snapshot = await loadPublicLive(publicLiveEventId).catch(error => {
+            console.warn('Public LIVE copy unavailable:', error);
+            return null;
+          });
+          if (cancelled) return;
+          if (snapshot) {
+            setPublicLiveActivities(snapshot.educationActivities);
+            setAppState(withDefaults({
+              ...createInitialAppState(),
+              events: snapshot.events,
+              inventory: snapshot.inventory,
+              employees: snapshot.employees,
+              packages: snapshot.packages,
+              ehRooms: snapshot.ehRooms
+            } as AppState));
+            return;
+          }
+          // Until the new rules are live, links shared before Phase 1B still load the old way.
+          if (!PHONE_LOGIN_ENABLED) return;
+        }
         await initializeAuth();
 
         const seedState = stripLearningUserData(withDefaults(createInitialAppState()));
@@ -722,10 +764,11 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [dataAccessReady, isPublicLiveMode]);
 
   // Lắng nghe các phiên đăng nhập (presence) để admin xem ai đang online
   useEffect(() => {
+    if (!dataAccessReady) return;
     let unsubscribe: (() => void) | undefined;
     const startPresenceListener = async () => {
       try {
@@ -751,7 +794,7 @@ const App: React.FC = () => {
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, []);
+  }, [dataAccessReady]);
 
   // Máy phát thanh cần nhận lịch LIVE mới ngay cả khi đã mở sẵn phiên đăng nhập.
   // Chỉ realtime collection events trong tab Thiết bị tương tác để không ảnh hưởng các màn đang nhập liệu.
@@ -789,7 +832,8 @@ const App: React.FC = () => {
   // Lưu dữ liệu theo từng collection để tránh ghi đè toàn bộ appState.
   // Gom các thay đổi nhanh và lưu tuần tự để chính phiên hiện tại không tự tạo conflict.
   useEffect(() => {
-    if (isLoading) return;
+    // The public LIVE page is read-only and must never write.
+    if (isLoading || isPublicLiveMode) return;
 
     const flushPersistQueue = async () => {
       if (persistInFlightRef.current) return;
@@ -811,11 +855,15 @@ const App: React.FC = () => {
               ...result.nextState
             } as AppState));
 
-            if (result.conflicts.length > 0 && Object.keys(result.remoteOverrides).length > 0) {
-              const notice = result.conflicts.map(conflict => `${conflict.key}:${conflict.id}`).join(', ');
-              if (lastConflictNoticeRef.current !== notice) {
+            if ((result.conflicts.length > 0 || result.denied.length > 0) && Object.keys(result.remoteOverrides).length > 0) {
+              const notice = [...result.conflicts, ...result.denied].map(conflict => `${conflict.key}:${conflict.id}`).join(', ');
+              // Account rows are re-normalised on every load; a non-manager cannot save them and does not need telling.
+              const deniedVisible = result.denied.filter(item => item.key !== 'userAccounts');
+              if (lastConflictNoticeRef.current !== notice && (result.conflicts.length > 0 || deniedVisible.length > 0)) {
                 lastConflictNoticeRef.current = notice;
-                alert('Một số dữ liệu đã được người khác cập nhật trước bạn. Hệ thống đã nạp lại bản mới nhất để tránh ghi đè.');
+                alert(result.conflicts.length > 0
+                  ? 'Một số dữ liệu đã được người khác cập nhật trước bạn. Hệ thống đã nạp lại bản mới nhất để tránh ghi đè.'
+                  : 'Tài khoản của bạn không có quyền lưu một số thay đổi. Hệ thống đã hoàn tác các thay đổi đó.');
               }
               isApplyingRemoteRef.current = true;
               shouldKeepRemoteFlag = true;
@@ -977,8 +1025,112 @@ const App: React.FC = () => {
   const handleLogout = () => {
     setCurrentUserId('');
     addLog('Dang xuat khoi he thong', 'INFO');
-    void pushSessionOffline();
+    const offline = pushSessionOffline();
+    if (staffSession.status === 'ready' || staffSession.status === 'denied') {
+      // Mark offline while still signed in, then leave Google.
+      void offline.finally(() => signOutStaff()).finally(() => {
+        // Without phone login the data loaded for this person must not stay in memory.
+        if (!PHONE_LOGIN_ENABLED) window.location.reload();
+      });
+    }
   };
+
+  const handleGoogleLogin = async () => {
+    setGoogleError('');
+    try {
+      await signInStaffWithGoogle();
+    } catch (error) {
+      const code = (error as { code?: string })?.code || '';
+      console.error('Google sign-in failed:', error);
+      setGoogleError(GOOGLE_SIGN_IN_ERRORS[code] || 'Không đăng nhập được bằng Google. Thử lại.');
+    }
+  };
+
+  const handleGoogleSwitchAccount = () => {
+    setGoogleError('');
+    void signOutStaff();
+  };
+
+  // Google sign-in state → elog account (Phase 1B).
+  useEffect(() => {
+    if (isPublicLiveMode) return;
+    return watchStaffSession(setStaffSession);
+  }, [isPublicLiveMode]);
+
+  const sessionAccount = staffSession.status === 'ready'
+    ? (appState.userAccounts || []).find(account => account.id === staffSession.accountId && account.isActive !== false) || null
+    : null;
+  const sessionAccountMissing = staffSession.status === 'ready' && !isLoading && !sessionAccount;
+
+  useEffect(() => {
+    if (isPublicLiveMode || isLoading) return;
+    if (sessionAccount) {
+      if (currentUserId !== sessionAccount.id) {
+        setCurrentUserId(sessionAccount.id);
+        addLog(`Dang nhap Google: ${sessionAccount.name}`, 'SUCCESS', sessionAccount);
+        void pushSessionOnline(sessionAccount);
+      }
+      return;
+    }
+    // Without phone login, only a verified Google session keeps someone signed in.
+    if (!PHONE_LOGIN_ENABLED && currentUserId && staffSession.status !== 'checking') setCurrentUserId('');
+  }, [isPublicLiveMode, isLoading, sessionAccount?.id, staffSession.status]);
+
+  // Keep staffAccess/{email} (read by Firestore rules) in step with the accounts.
+  const canManageAccess = can('ACCESS_MANAGE');
+  useEffect(() => {
+    // Not from `npm run dev`: its placeholder config still names the production project.
+    if (isLoading || isPublicLiveMode || !currentUser || !canManageAccess || IS_DEV_BUILD) return;
+    const actorIsAdmin = currentUser.role === 'ADMIN';
+    const timer = window.setTimeout(async () => {
+      try {
+        if (!staffAccessDocsRef.current) staffAccessDocsRef.current = await loadStaffAccessDocs();
+        const plan = planStaffAccessSync(appState.userAccounts || [], staffAccessDocsRef.current, {
+          actorIsAdmin,
+          now: new Date().toISOString(),
+          excludeAccountIds: [DEV_ADMIN_ACCOUNT.id]
+        });
+        if (plan.upserts.length || plan.deletes.length) {
+          const { failed } = await applyStaffAccessPlan(plan);
+          const docs = new Map(staffAccessDocsRef.current.map(item => [item.email, item]));
+          plan.upserts.filter(item => !failed.includes(item.email)).forEach(item => docs.set(item.email, { email: item.email, data: item.entry }));
+          plan.deletes.filter(email => !failed.includes(email)).forEach(email => docs.delete(email));
+          staffAccessDocsRef.current = Array.from(docs.values());
+          if (failed.length) console.warn('staffAccess: not saved for', failed);
+        }
+        setStaffAccessNotice([
+          plan.duplicates.length ? `Email dùng cho nhiều tài khoản (chưa đăng nhập được): ${plan.duplicates.join(', ')}.` : '',
+          plan.skippedAdmin.length ? `Cần một ADMIN mở Phân quyền để cập nhật: ${plan.skippedAdmin.join(', ')}.` : ''
+        ].filter(Boolean).join(' '));
+      } catch (error) {
+        console.warn('staffAccess sync failed:', error);
+        staffAccessDocsRef.current = null;
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [isLoading, isPublicLiveMode, currentUser?.id, currentUser?.role, canManageAccess, appState.userAccounts]);
+
+  // Publish the read-only LIVE copy of upcoming and current events for ?ehLive= links.
+  const canEditEvents = can('EVENTS_EDIT');
+  useEffect(() => {
+    if (isLoading || isPublicLiveMode || !currentUser || !canEditEvents || IS_DEV_BUILD) return;
+    const timer = window.setTimeout(async () => {
+      const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+      for (const event of eventsToPublish(appState.events, today)) {
+        const snapshot = buildPublicLiveSnapshot(appState, event.id, workshopEducationActivities);
+        if (!snapshot) continue;
+        const payload = encodePublicLive(snapshot);
+        if (publishedLiveRef.current.get(event.id) === payload) continue;
+        try {
+          if (await publishPublicLive(snapshot, payload)) publishedLiveRef.current.set(event.id, payload);
+          else console.warn('LIVE copy too large to publish:', event.id);
+        } catch (error) {
+          console.warn('LIVE copy not published:', event.id, error);
+        }
+      }
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [isLoading, isPublicLiveMode, currentUser?.id, canEditEvents, appState.events, appState.inventory, appState.packages, appState.employees, appState.ehRooms, workshopEducationActivities]);
 
   const handleUpsertAccount = (account: UserAccount) => {
     setAppState(prev => {
@@ -2795,7 +2947,7 @@ const App: React.FC = () => {
           employees={appState.employees}
           packages={appState.packages}
           sharedEhRooms={appState.ehRooms || []}
-          educationActivities={workshopEducationActivities}
+          educationActivities={publicLiveActivities || workshopEducationActivities}
           canEdit={false}
           liveOnly
           publicMode
@@ -3063,9 +3215,15 @@ const App: React.FC = () => {
     
     <LoginModal
       isOpen={!currentUser}
-      isLoading={isLoading}
+      isLoading={isLoading && dataAccessReady}
       accounts={appState.userAccounts || []}
       onLogin={handleLoginByPhone}
+      allowPhone={PHONE_LOGIN_ENABLED}
+      session={staffSession}
+      sessionAccountMissing={sessionAccountMissing}
+      googleError={googleError}
+      onGoogleLogin={handleGoogleLogin}
+      onSwitchGoogleAccount={handleGoogleSwitchAccount}
     />
     <AccessManager
       isOpen={isAccessOpen && can('ACCESS_MANAGE')}
@@ -3075,6 +3233,7 @@ const App: React.FC = () => {
       onClose={() => setIsAccessOpen(false)}
       onUpsertAccount={handleUpsertAccount}
       onDeleteAccount={handleDeleteAccount}
+      notice={staffAccessNotice}
     />
     </>
   );

@@ -1,0 +1,116 @@
+rules_version = '2';
+
+// EBUS Firestore rules (Phase 1B).
+//
+// Staff identity: a verified, non-anonymous Firebase sign-in (Google) whose email has an active
+// document in staffAccess/{email}. elog writes those documents from the user accounts
+// (Phân quyền); see services/staffAccess.ts. Anonymous sign-in only reaches public documents.
+//
+// Firestore grants access when ANY matching rule allows it, so the catch-all staff rule at the
+// bottom must leave out every collection that needs to be stricter than "any staff member".
+// Previous rules, for rollback: firestore.rules.legacy.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedInWithEmail() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function accessPath() { return /databases/$(database)/documents/staffAccess/$(myEmail()); }
+    function access() { return get(accessPath()).data; }
+    function isStaff() {
+      return signedInWithEmail() && exists(accessPath()) && access().active == true;
+    }
+    function can(permission) {
+      return isStaff() && (access().role == 'ADMIN' || permission in access().permissions);
+    }
+    function isAdmin() { return isStaff() && access().role == 'ADMIN'; }
+
+    // Collections with their own rules below; the catch-all does not apply to them.
+    function hasOwnRules(collection) {
+      return collection in [
+        'staffAccess', 'userAccounts',
+        'pricingVersions', 'catalogModules', 'publicPricing',
+        'quotes', 'quoteRequests',
+        'publicLive', 'printing3dPublicCards', 'workshopPublic', 'webJourneys'
+      ];
+    }
+
+    // ── Identity ──
+    match /staffAccess/{email} {
+      allow get: if signedInWithEmail() && email == myEmail();
+      allow read: if can('ACCESS_MANAGE');
+      // Only admins may create or change an ADMIN entry, so ACCESS_MANAGE cannot escalate to ADMIN.
+      allow create, update: if can('ACCESS_MANAGE')
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['accountId', 'name', 'role', 'permissions', 'active', 'managedBy', 'updatedAt'])
+        && request.resource.data.accountId is string
+        && request.resource.data.role in ['ADMIN', 'MANAGER', 'STAFF']
+        && request.resource.data.permissions is list
+        && request.resource.data.active is bool
+        && (isAdmin() || (request.resource.data.role != 'ADMIN' && (resource == null || resource.data.role != 'ADMIN')));
+      allow delete: if can('ACCESS_MANAGE') && (isAdmin() || resource.data.role != 'ADMIN');
+    }
+    match /userAccounts/{id} {
+      allow read: if isStaff();
+      allow write: if can('ACCESS_MANAGE');
+    }
+
+    // ── Pricing (Phase 1C / 3). Internal cost lives only here. ──
+    match /pricingVersions/{doc=**} {
+      allow read: if can('PRICING_VIEW');
+      allow write: if can('PRICING_EDIT');
+    }
+    match /catalogModules/{doc=**} {
+      allow read: if can('PRICING_VIEW');
+      allow write: if can('PRICING_EDIT');
+    }
+    match /publicPricing/{doc=**} {
+      allow read: if true;
+      allow write: if can('PRICING_PUBLISH');
+    }
+    // Written only by the server API (Admin SDK bypasses rules).
+    match /quotes/{doc=**} {
+      allow read: if can('QUOTATIONS_VIEW');
+      allow write: if false;
+    }
+    match /quoteRequests/{doc=**} {
+      allow read: if can('QUOTATIONS_VIEW');
+      allow write: if false;
+    }
+
+    // ── Public projections: readable by anyone who has the exact id, never listable. ──
+    match /publicLive/{eventId} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow write: if can('EVENTS_EDIT');
+    }
+    match /printing3dPublicCards/{token} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow write: if can('PRINTING3D_EDIT');
+      match /entries/{entryId} {
+        allow read: if true;
+        allow write: if can('PRINTING3D_EDIT');
+      }
+    }
+    match /workshopPublic/{docId} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow write: if isStaff();
+    }
+    match /webJourneys/{id} {
+      allow read: if resource.data.published == true || isStaff();
+      allow write: if isStaff();
+    }
+
+    // ── Everything else: internal data for staff only. ──
+    match /{collection}/{doc=**} {
+      allow read, write: if isStaff() && !hasOwnRules(collection);
+    }
+  }
+}

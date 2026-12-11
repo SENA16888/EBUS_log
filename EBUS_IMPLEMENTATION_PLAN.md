@@ -165,16 +165,20 @@ Ký hiệu: ☐ việc cần làm · **Phụ thuộc** · **Nghiệm thu**. Mỗ
 - **Nghiệm thu:** toàn bộ test xanh; G01 = 9.900.000 (điều chỉnh 200k), G03 = 14.000.000, G06 = 29.900.000 không có LAUNCH_LOCAL.
 
 ### Phase 1B — Bảo mật đăng nhập và rules *(bắt buộc trước khi công khai giá)*
-- ☐ Chuyển đăng nhập nhân sự sang Firebase Auth có xác thực thật. Đề xuất: Google Sign-In cho tài khoản nhân sự, hoặc số điện thoại + OTP (cần nâng gói; xem mục 9). Map vào `userAccounts` hiện có qua email/phone. Giữ tài khoản dev `0000` chỉ ở `npm run dev`.
-- ☐ Custom claims `role` + danh sách quyền; một endpoint admin đồng bộ claims khi ADMIN đổi quyền trong `AccessManager`.
-- ☐ Viết `firestore.rules` vào repo:
-  - collection nội bộ chỉ cho nhân sự có claim;
-  - `pricingVersions`/`catalogModules` chỉ cho quyền PRICING_*;
-  - `publicPricing`, `webJourneys` (published) cho mọi người đọc;
+Trạng thái: code xong trên nhánh `feat/auth-1b`. Còn bật Google trong Firebase, chạy thử, rồi khóa theo [docs/AUTH_1B_ROLLOUT.md](docs/AUTH_1B_ROLLOUT.md).
+- ☑ Đăng nhập nhân sự bằng Google Sign-In (đã chốt). Map vào `userAccounts` qua trường `email` mới. Tài khoản dev `0000` chỉ ở `npm run dev`.
+- ☑ Thay cho custom claims: collection `staffAccess/{email}` (vai trò, quyền, hoạt động) do elog tự đồng bộ khi người có `ACCESS_MANAGE` mở app. Không cần server hay service account; rules đọc trực tiếp.
+  - ACCESS_MANAGE không tự nâng lên ADMIN được.
+  - Mục tạo tay trong Console không bị app động tới.
+- ☑ `firestore.rules` trong repo:
+  - nội bộ chỉ cho nhân sự đang hoạt động;
+  - `pricingVersions`/`catalogModules` cần `PRICING_VIEW`/`PRICING_EDIT`;
+  - `publicPricing`, `publicLive`, thẻ in 3D, catalog workshop, `webJourneys` đã đăng cho mọi người đọc (chỉ theo id, không liệt kê được);
   - `quotes`/`quoteRequests` chỉ server ghi.
-- ☐ Kế hoạch chuyển đổi có rollback: bật song song (đăng nhập cũ vẫn chạy) → kiểm từng nhóm người dùng → khóa ẩn danh. Lưu bản rules cũ để khôi phục.
-- **Phụ thuộc:** quyết định phương thức đăng nhập (mục 9); quyền chỉnh Firebase Console.
-- **Nghiệm thu:** test rules bằng Firebase Emulator: ẩn danh không đọc được `employees`, `pricingVersions`, `quotations`; nhân viên STAFF không đọc được cost; trang công khai vẫn đọc được `publicPricing`.
+- ☑ Trang LIVE công khai đọc bản rút gọn `publicLive/{eventId}` thay vì toàn bộ dữ liệu.
+- ☑ Chạy song song: đăng nhập số điện thoại còn tới khi đặt `VITE_LEGACY_PHONE_LOGIN=false`. Rules cũ để rollback ở `firestore.rules.legacy`.
+- ☐ Storage rules (âm thanh phát thanh) chưa khóa: làm sau.
+- **Nghiệm thu:** `npm run test:rules` (7 nhóm, Firestore emulator): ẩn danh không đọc được `employees`, `pricingVersions`, `quotations`; nhân viên STAFF không đọc được cost; trang công khai vẫn đọc được `publicPricing`, `publicLive`. *(Đạt.)*
 
 ### Phase 1C — Pricing Center trong elog (admin)
 - ☐ Module mới "Bảng giá" (quyền `PRICING_VIEW/EDIT/APPROVE/PUBLISH`), gồm các tab:

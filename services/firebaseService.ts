@@ -223,7 +223,11 @@ const buildVersionedRecord = (entity: any, actor?: PersistedActor | null, nextVe
 type VersionedWriteResult<T> =
   | { status: 'saved'; doc: T }
   | { status: 'deleted' }
-  | { status: 'conflict'; remoteDoc?: T };
+  | { status: 'conflict'; remoteDoc?: T }
+  | { status: 'denied' };
+
+// Firestore rules refused the write (Phase 1B): the caller reverts that row and carries on.
+const isPermissionDenied = (error: unknown) => (error as { code?: string } | null)?.code === 'permission-denied';
 
 const writeVersionedRecord = async <T extends { id: string }>(
   key: PersistedStateKey,
@@ -269,6 +273,7 @@ const writeVersionedRecord = async <T extends { id: string }>(
     if ((error as Error).message === 'VERSION_CONFLICT') {
       return { status: 'conflict', remoteDoc: (error as any).remoteDoc };
     }
+    if (isPermissionDenied(error)) return { status: 'denied' };
     throw error;
   }
 };
@@ -339,6 +344,7 @@ const deleteVersionedRecord = async <T extends { id: string }>(
     if ((error as Error).message === 'VERSION_CONFLICT') {
       return { status: 'conflict', remoteDoc: (error as any).remoteDoc };
     }
+    if (isPermissionDenied(error)) return { status: 'denied' };
     throw error;
   }
 };
@@ -551,10 +557,12 @@ export const syncCollectionStateDiff = async (
   nextState: Partial<AppState>;
   remoteOverrides: Partial<AppState>;
   conflicts: PersistConflict[];
+  denied: PersistConflict[];
 }> => {
   const persistedNextState = mergePersistedState(previousState, nextState);
   const remoteOverrides: Partial<AppState> = {};
   const conflicts: PersistConflict[] = [];
+  const denied: PersistConflict[] = [];
 
   for (const key of PERSISTED_STATE_KEYS) {
     if (options.excludeKeys?.includes(key)) continue;
@@ -586,6 +594,11 @@ export const syncCollectionStateDiff = async (
           nextRowsById.set(currentRow.id, writeResult.remoteDoc);
         }
       }
+
+      if (writeResult.status === 'denied') {
+        denied.push({ key, id: currentRow.id });
+        if (!previousRow) nextRowsById.delete(currentRow.id);
+      }
     }
 
     for (const previousRow of previousRows) {
@@ -603,16 +616,20 @@ export const syncCollectionStateDiff = async (
           nextRowsById.set(previousRow.id, deleteResult.remoteDoc);
         }
       }
+
+      if (deleteResult.status === 'denied') {
+        denied.push({ key, id: previousRow.id });
+      }
     }
 
     const finalizedRows = sortPersistedRecords(key, Array.from(nextRowsById.values()));
     (persistedNextState as any)[key] = finalizedRows;
-    if (conflicts.some(conflict => conflict.key === key)) {
+    if (conflicts.some(conflict => conflict.key === key) || denied.some(item => item.key === key)) {
       (remoteOverrides as any)[key] = finalizedRows;
     }
   }
 
-  return { nextState: persistedNextState, remoteOverrides, conflicts };
+  return { nextState: persistedNextState, remoteOverrides, conflicts, denied };
 };
 
 // Hàm lưu AppState lên Firebase
